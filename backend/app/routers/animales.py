@@ -318,10 +318,14 @@ def eliminar_historial(
     gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
-    """Elimina una entrada del historial (borrado físico, solo si fue introducida por error)."""
+    """
+    Elimina una entrada del historial y su venta, si la tiene (borrado físico, solo si
+    fue introducida por error).
+    """
     entry = db.query(AnimalHistorial).filter_by(crotal=crotal, ganaderia_id=ganaderia_id).first()
     if not entry:
         raise HTTPException(status_code=404, detail="Registro no encontrado en el historial")
+    db.query(VentaAnio).filter_by(crotal_animal=crotal, ganaderia_id=ganaderia_id).delete()
     db.delete(entry)
     db.commit()
 
@@ -424,14 +428,20 @@ def listar_nacimientos(
 def eliminar_nacimiento(
     ganaderia_id: int,
     nacimiento_id: int,
+    eliminar_animal: bool = False,
     gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
-    """Elimina un registro de nacimiento (no elimina el animal del censo)."""
+    """
+    Elimina un registro de nacimiento. Con ?eliminar_animal=true borra también la cría
+    del censo (si ya salió de la ganadería, su historial no se toca).
+    """
     nac = db.query(NacimientoAnio).filter_by(
         id=nacimiento_id, ganaderia_id=ganaderia_id
     ).first()
     if not nac:
         raise HTTPException(status_code=404, detail="Nacimiento no encontrado")
+    if eliminar_animal:
+        db.query(Animal).filter_by(crotal=nac.crotal_animal, ganaderia_id=ganaderia_id).delete()
     db.delete(nac)
     db.commit()

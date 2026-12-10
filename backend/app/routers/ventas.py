@@ -5,6 +5,7 @@ from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import GanaderiaUsuario
 from app.models.venta import VentaAnio
+from app.services.ventas import ventas_vigentes
 from app.schemas.venta import VentaRead
 
 router = APIRouter(prefix="/ganaderias/{ganaderia_id}/ventas", tags=["ventas"])
@@ -17,9 +18,9 @@ def listar_ventas(
     gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
     db: Session = Depends(get_db),
 ):
-    query = db.query(VentaAnio).filter_by(ganaderia_id=ganaderia_id)
+    query = ventas_vigentes(db, ganaderia_id)
     if anio:
-        query = query.filter_by(anio=anio)
+        query = query.filter(VentaAnio.anio == anio)
     return query.order_by(VentaAnio.fecha_exacta.desc()).all()
 
 

@@ -10,7 +10,7 @@ import { animalesApi } from "@/api/animales";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Animal, Prenez } from "@/types";
+import type { Animal, AnimalHistorial, Prenez } from "@/types";
 
 interface Stats {
   totalAnimales: number;
@@ -18,6 +18,7 @@ interface Stats {
   machos: number;
   nacimientosAnio: number;
   ventasAnio: number;
+  otrasSalidasAnio: number;
   prenyecesActivas: number;
 }
 
@@ -43,20 +44,30 @@ export function DashboardPage() {
   useEffect(() => {
     if (!ganaderiaActual) return;
     setLoading(true);
+    setStats(null);
     const gid = ganaderiaActual.id;
-    Promise.all([
+    let cancelado = false; // evita pintar datos de otra ganadería si se cambia a mitad de carga
+
+    // Cada cifra sale de los mismos datos que su página, para que siempre coincidan
+    const cargar = () => Promise.all([
       animalesApi.listar(gid),
       animalesApi.listarNacimientos(gid, anioActual),
-      animalesApi.listarVentas(gid, anioActual),
+      animalesApi.listarHistorial(gid),
       animalesApi.listarPrenyeces(gid),
     ])
-      .then(([animales, nacimientos, ventas, prenyeces]) => {
+      .then(([animales, nacimientos, historial, prenyeces]) => {
+        if (cancelado) return;
+        const salidas = historial.filter(
+          (s: AnimalHistorial) => new Date(s.fecha_salida).getFullYear() === anioActual
+        );
+        const ventas = salidas.filter((s: AnimalHistorial) => s.motivo_salida === "venta");
         setStats({
           totalAnimales: animales.length,
           hembras: animales.filter((a: Animal) => a.sexo === "hembra").length,
           machos: animales.filter((a: Animal) => a.sexo === "macho").length,
           nacimientosAnio: nacimientos.length,
           ventasAnio: ventas.length,
+          otrasSalidasAnio: salidas.length - ventas.length,
           prenyecesActivas: prenyeces.length,
         });
         const mapa: Record<string, string> = {};
@@ -67,7 +78,18 @@ export function DashboardPage() {
         );
         setPartosProximos(proximos);
       })
-      .finally(() => setLoading(false));
+      .catch(() => { /* sin conexión: se mantiene lo que había */ })
+      .finally(() => { if (!cancelado) setLoading(false); });
+
+    cargar();
+
+    // Al volver a la app se actualiza sin parpadeo: otro miembro puede haber registrado algo
+    const alVolver = () => { if (document.visibilityState === "visible") cargar(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      cancelado = true;
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, [ganaderiaActual]);
 
   if (!ganaderiaActual) {
@@ -111,7 +133,9 @@ export function DashboardPage() {
     {
       label: `Ventas ${anioActual}`,
       value: stats.ventasAnio.toString(),
-      sub: "este año",
+      sub: stats.otrasSalidasAnio === 0
+        ? "este año"
+        : `y ${stats.otrasSalidasAnio} ${stats.otrasSalidasAnio === 1 ? "baja" : "bajas"} por otros motivos`,
       icon: TrendingUp,
       iconBg: "bg-amber-100 text-amber-700",
       accent: "border-t-4 border-t-amber-500",

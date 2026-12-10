@@ -7,6 +7,7 @@ import { animalesApi } from "@/api/animales";
 import type { Compra, RolAnimal, Sexo, TipoGanaderia } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DialogEliminarRegistro } from "@/components/DialogEliminarRegistro";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -323,6 +324,10 @@ export function ComprasPage() {
   // Mapa crotal → nombre desde el censo activo para mostrar en tabla
   const [nombrePorCrotal, setNombrePorCrotal] = useState<Record<string, string>>({});
 
+  // Crotales que siguen en el censo (incluye los animales sin nombre)
+  const [enCenso, setEnCenso] = useState<Set<string>>(new Set());
+  const eliminando = compras.find((c) => c.id === eliminandoId);
+
   const cargarCompras = () => {
     if (!ganaderiaActual) return;
     setLoading(true);
@@ -335,18 +340,20 @@ export function ComprasPage() {
       const mapa: Record<string, string> = {};
       animales.forEach((a) => { if (a.nombre) mapa[a.crotal] = a.nombre; });
       setNombrePorCrotal(mapa);
+      setEnCenso(new Set(animales.map((a) => a.crotal)));
     });
   };
 
   useEffect(() => { cargarCompras(); }, [ganaderiaActual, anio]);
   useEffect(() => { cargarNombres(); }, [ganaderiaActual]);
 
-  const handleEliminar = async () => {
+  const handleEliminar = async (eliminarAnimal: boolean) => {
     if (eliminandoId === null || !ganaderiaActual) return;
     try {
-      await animalesApi.eliminarCompra(ganaderiaActual.id, eliminandoId);
+      await animalesApi.eliminarCompra(ganaderiaActual.id, eliminandoId, eliminarAnimal);
       setCompras((prev) => prev.filter((c) => c.id !== eliminandoId));
-      toast({ title: "Compra eliminada" });
+      if (eliminarAnimal) cargarNombres();
+      toast({ title: eliminarAnimal ? "Compra y animal eliminados" : "Compra eliminada" });
     } catch {
       toast({ variant: "destructive", title: "Error al eliminar" });
     } finally {
@@ -475,18 +482,13 @@ export function ComprasPage() {
       )}
 
       {/* Dialog confirmar eliminación */}
-      <Dialog open={eliminandoId !== null} onOpenChange={(o) => !o && setEliminandoId(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>¿Eliminar compra?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            El registro de compra se eliminará. El animal seguirá en el censo.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEliminandoId(null)}>Cancelar</Button>
-            <Button variant="destructive" onClick={handleEliminar}>Eliminar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DialogEliminarRegistro
+        open={eliminandoId !== null}
+        titulo="¿Eliminar compra?"
+        animal={eliminando && enCenso.has(eliminando.crotal_animal) ? animalLabel(eliminando.crotal_animal) : null}
+        onCancel={() => setEliminandoId(null)}
+        onConfirm={handleEliminar}
+      />
 
       <ModalRegistrarCompra
         open={modalAbierto}

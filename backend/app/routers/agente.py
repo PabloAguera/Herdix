@@ -23,6 +23,7 @@ from app.models.nacimiento import NacimientoAnio
 from app.models.reproduccion import Prenez
 from app.models.venta import VentaAnio
 from app.models.gasto import Gasto
+from app.services.ventas import ventas_vigentes
 
 router = APIRouter(
     prefix="/ganaderias/{ganaderia_id}/agente",
@@ -394,7 +395,7 @@ def _resumen_gastos(db: Session, ganaderia_id: int, params: dict) -> dict:
 
 
 def _listar_ventas(db: Session, ganaderia_id: int, params: dict) -> dict:
-    q = db.query(VentaAnio).filter_by(ganaderia_id=ganaderia_id)
+    q = ventas_vigentes(db, ganaderia_id)
     if anio := params.get("anio"):
         q = q.filter(VentaAnio.anio == anio)
     if comprador := params.get("comprador"):
@@ -456,7 +457,7 @@ def _hijos_de_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
     # Enriquecer cada cría con nombre y datos de venta si aplica
     ventas_map = {
         v.crotal_animal: v
-        for v in db.query(VentaAnio).filter_by(ganaderia_id=ganaderia_id).all()
+        for v in ventas_vigentes(db, ganaderia_id).all()
     }
 
     def _nombre_cria(c):

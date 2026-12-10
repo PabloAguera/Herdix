@@ -19,11 +19,20 @@ function BuscadorGlobal() {
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  // Cargar animales cuando cambia la ganadería
-  useEffect(() => {
-    if (!ganaderiaActual) return;
-    animalesApi.listar(ganaderiaActual.id).then(setTodosAnimales);
-  }, [ganaderiaActual?.id]);
+  // El censo se carga al entrar en el buscador (no una sola vez), para que siempre
+  // incluya las altas y bajas recientes
+  const cargarAnimales = () => {
+    const gid = ganaderiaActual?.id;
+    if (!gid) return;
+    animalesApi.listar(gid)
+      .then((animales) => {
+        // Descarta la respuesta si entretanto se ha cambiado de ganadería
+        if (useGanaderiaStore.getState().ganaderiaActual?.id === gid) setTodosAnimales(animales);
+      })
+      .catch(() => { /* sin conexión: se busca en lo último cargado */ });
+  };
+
+  useEffect(() => { setTodosAnimales([]); cargarAnimales(); }, [ganaderiaActual?.id]);
 
   // Filtrar localmente al escribir
   useEffect(() => {
@@ -80,7 +89,7 @@ function BuscadorGlobal() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar animal…"
           className="w-full rounded-lg border bg-background py-2 pl-9 pr-8 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-          onFocus={() => { if (resultados.length > 0) setAbierto(true); }}
+          onFocus={() => { cargarAnimales(); if (resultados.length > 0) setAbierto(true); }}
         />
         {query && (
           <button onClick={limpiar} className="absolute right-3 text-muted-foreground hover:text-foreground">

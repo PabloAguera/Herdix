@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import GanaderiaUsuario
+from app.models.animal import Animal
 from app.models.compra import CompraAnio
 from app.schemas.compra import CompraCreate, CompraRead
 
@@ -41,11 +42,18 @@ def registrar_compra(
 def eliminar_compra(
     ganaderia_id: int,
     compra_id: int,
+    eliminar_animal: bool = False,
     gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
+    """
+    Elimina un registro de compra. Con ?eliminar_animal=true borra también el animal
+    del censo (si ya salió de la ganadería, su historial no se toca).
+    """
     compra = db.query(CompraAnio).filter_by(id=compra_id, ganaderia_id=ganaderia_id).first()
     if not compra:
         raise HTTPException(status_code=404, detail="Compra no encontrada")
+    if eliminar_animal:
+        db.query(Animal).filter_by(crotal=compra.crotal_animal, ganaderia_id=ganaderia_id).delete()
     db.delete(compra)
     db.commit()

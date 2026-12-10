@@ -64,8 +64,8 @@ export const animalesApi = {
   registrarNacimiento: (ganaderiaId: number, data: NacimientoCreate) =>
     apiClient.post<Nacimiento>(`${base(ganaderiaId)}/nacimientos/`, data).then((r) => r.data),
 
-  eliminarNacimiento: (ganaderiaId: number, nacimientoId: number) =>
-    apiClient.delete(`${base(ganaderiaId)}/nacimientos/${nacimientoId}`),
+  eliminarNacimiento: (ganaderiaId: number, nacimientoId: number, eliminarAnimal = false) =>
+    apiClient.delete(`${base(ganaderiaId)}/nacimientos/${nacimientoId}`, { params: { eliminar_animal: eliminarAnimal } }),
 
   // ── Ventas ────────────────────────────────────────────────────────────
   listarVentas: (ganaderiaId: number, anio?: number) =>
@@ -85,8 +85,8 @@ export const animalesApi = {
   registrarCompra: (ganaderiaId: number, data: CompraCreate) =>
     apiClient.post<Compra>(`/ganaderias/${ganaderiaId}/compras/`, data).then((r) => r.data),
 
-  eliminarCompra: (ganaderiaId: number, compraId: number) =>
-    apiClient.delete(`/ganaderias/${ganaderiaId}/compras/${compraId}`),
+  eliminarCompra: (ganaderiaId: number, compraId: number, eliminarAnimal = false) =>
+    apiClient.delete(`/ganaderias/${ganaderiaId}/compras/${compraId}`, { params: { eliminar_animal: eliminarAnimal } }),
 
   // ── Reproducción ──────────────────────────────────────────────────────────
   listarPrenyeces: (ganaderiaId: number, todas = false) =>

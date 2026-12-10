@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { normalizarRaza } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import type { Animal, Nacimiento, NacimientoCreate, Sexo, TipoGanaderia } from "@/types";
+import { DialogEliminarRegistro } from "@/components/DialogEliminarRegistro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -294,25 +295,6 @@ function ModalNacimiento({
   );
 }
 
-// ─── Diálogo de confirmación de borrado ───────────────────────────────────────
-
-function DialogEliminar({ open, onCancel, onConfirm }: {
-  open: boolean; onCancel: () => void; onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader><DialogTitle>¿Eliminar registro?</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-        <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>Cancelar</Button>
-          <Button variant="destructive" onClick={onConfirm}>Eliminar</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 export function NacimientosPage() {
@@ -329,6 +311,8 @@ export function NacimientosPage() {
 
   // Mapa crotal → animal para lookup de nombres en la tabla
   const animalMap = new Map(animales.map((a) => [a.crotal, a]));
+
+  const eliminando = nacimientos.find((n) => n.id === eliminandoId);
 
   const nombreAnimal = (crotal: string | null) => {
     if (!crotal) return null;
@@ -350,12 +334,13 @@ export function NacimientosPage() {
     animalesApi.listar(ganaderiaActual.id).then(setAnimales);
   }, [ganaderiaActual]);
 
-  const handleEliminar = async () => {
+  const handleEliminar = async (eliminarAnimal: boolean) => {
     if (eliminandoId === null || !ganaderiaActual) return;
     try {
-      await animalesApi.eliminarNacimiento(ganaderiaActual.id, eliminandoId);
+      await animalesApi.eliminarNacimiento(ganaderiaActual.id, eliminandoId, eliminarAnimal);
       setNacimientos((prev) => prev.filter((n) => n.id !== eliminandoId));
-      toast({ title: "Nacimiento eliminado" });
+      if (eliminarAnimal) setAnimales((prev) => prev.filter((a) => a.crotal !== eliminando?.crotal_animal));
+      toast({ title: eliminarAnimal ? "Nacimiento y animal eliminados" : "Nacimiento eliminado" });
     } catch {
       toast({ variant: "destructive", title: "Error al eliminar" });
     } finally {
@@ -458,8 +443,10 @@ export function NacimientosPage() {
         }}
       />
 
-      <DialogEliminar
+      <DialogEliminarRegistro
         open={eliminandoId !== null}
+        titulo="¿Eliminar nacimiento?"
+        animal={eliminando && animalMap.has(eliminando.crotal_animal) ? nombreAnimal(eliminando.crotal_animal) : null}
         onCancel={() => setEliminandoId(null)}
         onConfirm={handleEliminar}
       />

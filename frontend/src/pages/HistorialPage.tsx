@@ -7,6 +7,7 @@ import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import type { AnimalHistorial, Compra, DestinoVenta, MotivoSalida, Venta } from "@/types";
 import { Input } from "@/components/ui/input";
+import { DialogEliminarRegistro } from "@/components/DialogEliminarRegistro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,6 +37,10 @@ export function HistorialPage() {
   // Mapa crotal→nombre del censo para mostrar en entradas
   const [nombrePorCrotal, setNombrePorCrotal] = useState<Record<string, string>>({});
 
+  // Crotales que siguen en el censo (incluye los animales sin nombre)
+  const [enCenso, setEnCenso] = useState<Set<string>>(new Set());
+  const eliminandoCompra = compras.find((c) => c.id === eliminandoCompraId);
+
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -59,6 +64,7 @@ export function HistorialPage() {
       const mapa: Record<string, string> = {};
       animales.forEach((a) => { if (a.nombre) mapa[a.crotal] = a.nombre; });
       setNombrePorCrotal(mapa);
+      setEnCenso(new Set(animales.map((a) => a.crotal)));
     });
   }, [ganaderiaActual]);
 
@@ -75,12 +81,15 @@ export function HistorialPage() {
     }
   };
 
-  const handleEliminarCompra = async () => {
+  const handleEliminarCompra = async (eliminarAnimal: boolean) => {
     if (eliminandoCompraId === null || !ganaderiaActual) return;
     try {
-      await animalesApi.eliminarCompra(ganaderiaActual.id, eliminandoCompraId);
+      await animalesApi.eliminarCompra(ganaderiaActual.id, eliminandoCompraId, eliminarAnimal);
       setCompras((prev) => prev.filter((c) => c.id !== eliminandoCompraId));
-      toast({ title: "Compra eliminada del historial" });
+      if (eliminarAnimal && eliminandoCompra) {
+        setEnCenso((prev) => new Set([...prev].filter((c) => c !== eliminandoCompra.crotal_animal)));
+      }
+      toast({ title: eliminarAnimal ? "Compra y animal eliminados" : "Compra eliminada del historial" });
     } catch {
       toast({ variant: "destructive", title: "Error al eliminar" });
     } finally {
@@ -311,16 +320,14 @@ export function HistorialPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={eliminandoCompraId !== null} onOpenChange={(o) => !o && setEliminandoCompraId(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>¿Eliminar registro de compra?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">El animal seguirá en el censo. Solo se elimina el registro económico.</p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEliminandoCompraId(null)}>Cancelar</Button>
-            <Button variant="destructive" onClick={handleEliminarCompra}>Eliminar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DialogEliminarRegistro
+        open={eliminandoCompraId !== null}
+        titulo="¿Eliminar registro de compra?"
+        animal={eliminandoCompra && enCenso.has(eliminandoCompra.crotal_animal)
+          ? animalLabel(eliminandoCompra.crotal_animal) : null}
+        onCancel={() => setEliminandoCompraId(null)}
+        onConfirm={handleEliminarCompra}
+      />
     </div>
   );
 }
