@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { TrendingUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { mensajeError } from "@/lib/errores";
 import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import type { Animal, AnimalHistorial, DestinoVenta, Sexo, Venta } from "@/types";
+import { eur } from "@/lib/gastos";
+import { SelectorAnimales } from "@/components/SelectorAnimales";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -16,13 +19,12 @@ import { useToast } from "@/hooks/use-toast";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
 
-const OTRO = "__otro__";
-
 // ─── Formulario de registro de venta ─────────────────────────────────────────
 
 interface FormVenta {
-  selector: string;          // crotal de un animal del censo, o OTRO
-  // Campos extra solo cuando selector === OTRO
+  crotales: string[];        // animales del censo que se venden (uno o varios)
+  esOtro: boolean;           // venta de un animal que no está en el censo
+  // Campos extra solo cuando esOtro
   otro_crotal: string;
   otro_nombre: string;
   otro_sexo: Sexo;
@@ -36,7 +38,8 @@ interface FormVenta {
 }
 
 const FORM_INICIAL: FormVenta = {
-  selector: "",
+  crotales: [],
+  esOtro: false,
   otro_crotal: "",
   otro_nombre: "",
   otro_sexo: "hembra",
@@ -47,10 +50,6 @@ const FORM_INICIAL: FormVenta = {
   comprador: "",
   notas: "",
 };
-
-function animalLabel(a: Animal) {
-  return a.nombre ? `${a.nombre} (${a.crotal})` : a.crotal;
-}
 
 function ModalRegistrarVenta({
   open,
@@ -66,25 +65,31 @@ function ModalRegistrarVenta({
   onRegistrada: () => void;
 }) {
   const [form, setForm] = useState<FormVenta>(FORM_INICIAL);
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const set = <K extends keyof FormVenta>(k: K, v: FormVenta[K]) =>
     setForm((prev) => ({ ...prev, [k]: v }));
 
-  const esOtro = form.selector === OTRO;
+  const { esOtro } = form;
+  const cantidad = esOtro ? 1 : form.crotales.length;
+  const precioUnidad = parseFloat(form.precio);
 
   const handleSubmit = async () => {
-    if (!form.selector) { setError("Selecciona un animal."); return; }
+    if (cantidad === 0) { setError("Selecciona al menos un animal."); return; }
     if (esOtro && !form.otro_nombre.trim()) { setError("Indica el nombre del animal."); return; }
     if (!form.fecha_venta) { setError("Indica la fecha de venta."); return; }
-    if (!form.precio || isNaN(parseFloat(form.precio))) { setError("Indica un precio válido."); return; }
+    if (isNaN(precioUnidad) || precioUnidad < 0) { setError("Indica un precio válido."); return; }
 
     // Fecha de venta debe ser posterior al nacimiento
     if (!esOtro) {
-      const animalSel = animales.find((a) => a.crotal === form.selector);
-      if (animalSel && form.fecha_venta <= animalSel.fecha_nacimiento) {
-        setError("La fecha de venta debe ser posterior a la fecha de nacimiento del animal."); return;
+      const malos = animales.filter(
+        (a) => form.crotales.includes(a.crotal) && form.fecha_venta <= a.fecha_nacimiento
+      );
+      if (malos.length > 0) {
+        setError(`La fecha de venta debe ser posterior al nacimiento de: ${malos.map((a) => a.nombre ?? a.crotal).join(", ")}.`);
+        return;
       }
     } else if (esOtro && form.otro_fecha_nac && form.fecha_venta <= form.otro_fecha_nac) {
       setError("La fecha de venta debe ser posterior a la fecha de nacimiento indicada."); return;
@@ -93,15 +98,19 @@ function ModalRegistrarVenta({
     setLoading(true);
     setError("");
 
-    // Para "Otro" generamos un crotal interno único — el usuario nunca lo ve
-    const crotalFinal = esOtro
-      ? `HIST-${Date.now()}`
-      : form.selector;
+    const comunes = {
+      precio: precioUnidad.toFixed(2),
+      destino: form.destino,
+      comprador: form.comprador.trim() || undefined,
+      notas: form.notas.trim() || undefined,
+    };
 
     try {
       if (esOtro) {
+        // Generamos un crotal interno único — el usuario nunca lo ve
+        const crotal = `HIST-${Date.now()}`;
         await animalesApi.crear(ganaderiaId, {
-          crotal: crotalFinal,
+          crotal,
           nombre: form.otro_nombre.trim(),
           sexo: form.otro_sexo,
           fecha_nacimiento: form.otro_fecha_nac || "2000-01-01",
@@ -109,23 +118,21 @@ function ModalRegistrarVenta({
           composicion_racial: {},
           ganaderia_id: ganaderiaId,
         });
+        await animalesApi.registrarSalida(ganaderiaId, crotal, {
+          crotal, fecha_salida: form.fecha_venta, motivo_salida: "venta", ...comunes,
+        });
+      } else {
+        await animalesApi.venderLote(ganaderiaId, {
+          crotales: form.crotales, fecha_venta: form.fecha_venta, ...comunes,
+        });
       }
 
-      await animalesApi.registrarSalida(ganaderiaId, crotalFinal, {
-        crotal: crotalFinal,
-        fecha_salida: form.fecha_venta,
-        motivo_salida: "venta",
-        precio: parseFloat(form.precio).toFixed(2),
-        destino: form.destino,
-        comprador: form.comprador || undefined,
-        notas: form.notas || undefined,
-      });
-
+      toast({ title: cantidad === 1 ? "Venta registrada" : `${cantidad} ventas registradas` });
       setForm(FORM_INICIAL);
       onRegistrada();
       onClose();
-    } catch (e: any) {
-      setError(e?.response?.data?.detail || "Error al registrar la venta.");
+    } catch (e) {
+      setError(mensajeError(e, "Error al registrar la venta."));
     } finally {
       setLoading(false);
     }
@@ -135,42 +142,30 @@ function ModalRegistrarVenta({
     if (open) { setForm(FORM_INICIAL); setError(""); }
   }, [open]);
 
-  const animalesOrdenados = [...animales].sort((a, b) => {
-    const na = a.nombre ?? "", nb = b.nombre ?? "";
-    if (na && !nb) return -1;
-    if (!na && nb) return 1;
-    return na.localeCompare(nb) || a.crotal.localeCompare(b.crotal);
-  });
-
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Registrar venta</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {/* Selector de animal */}
+          {/* Animales */}
           <div className="space-y-1.5">
-            <Label>Animal</Label>
-            <Select value={form.selector} onValueChange={(v) => set("selector", v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecciona un animal…" />
-              </SelectTrigger>
-              <SelectContent>
-                {animalesOrdenados.map((a) => (
-                  <SelectItem key={a.crotal} value={a.crotal}>
-                    {animalLabel(a)}
-                  </SelectItem>
-                ))}
-                <SelectItem value={OTRO}>
-                  Otro (animal no registrado)
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex items-center justify-between gap-2">
+              <Label>{esOtro ? "Animal no registrado" : "Animales"}</Label>
+              <button type="button" className="text-xs font-medium text-primary hover:underline" disabled={loading}
+                onClick={() => setForm((prev) => ({ ...prev, esOtro: !prev.esOtro, crotales: [] }))}>
+                {esOtro ? "Elegir del censo" : "¿No está en el censo?"}
+              </button>
+            </div>
+            {!esOtro && (
+              <SelectorAnimales animales={animales} seleccion={form.crotales}
+                onChange={(c) => set("crotales", c)} disabled={loading} />
+            )}
           </div>
 
-          {/* Campos adicionales cuando se elige "Otro" */}
+          {/* Datos del animal que no está en el censo */}
           {esOtro && (
             <div className="rounded-lg border border-dashed border-primary/40 bg-primary/5 p-4 space-y-3">
               <p className="text-xs font-semibold text-primary uppercase tracking-wide">
@@ -225,7 +220,7 @@ function ModalRegistrarVenta({
 
           {/* Precio */}
           <div className="space-y-1.5">
-            <Label htmlFor="precio">Precio (€)</Label>
+            <Label htmlFor="precio">{cantidad > 1 ? "Precio por animal (€)" : "Precio (€)"}</Label>
             <Input
               id="precio"
               type="number"
@@ -235,6 +230,12 @@ function ModalRegistrarVenta({
               value={form.precio}
               onChange={(e) => set("precio", e.target.value)}
             />
+            {cantidad > 1 && precioUnidad >= 0 && (
+              <p className="text-sm text-muted-foreground">
+                Total: {cantidad} × {eur(precioUnidad)} ={" "}
+                <span className="font-semibold text-foreground">{eur(precioUnidad * cantidad)}</span>
+              </p>
+            )}
           </div>
 
           {/* Destino */}
@@ -284,7 +285,7 @@ function ModalRegistrarVenta({
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Registrar venta
+            {cantidad > 1 ? `Registrar ${cantidad} ventas` : "Registrar venta"}
           </Button>
         </DialogFooter>
       </DialogContent>

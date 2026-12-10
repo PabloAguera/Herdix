@@ -85,6 +85,7 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 
 ### Ventas
 - Registro de ventas con fecha, comprador, precio y destino (**carne** o **vida**)
+- **Venta de varios animales a la vez**: en "Registrar venta" se pueden elegir uno o varios animales del censo (con buscador), con fecha, precio por animal, comprador y destino comunes. Cada animal queda como una venta individual y es todo o nada: si uno falla, no se registra ninguno
 - Historial de ventas filtrable por año
 - Se crea automáticamente al registrar una salida por venta con precio
 
@@ -363,6 +364,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-10 | **Ventas por lotes.** "Registrar venta" permite elegir varios animales (nuevo componente `SelectorAnimales`, con buscador) con los mismos datos y precio por animal. Nuevo endpoint `POST /ganaderias/{id}/animales/ventas-lote`, en una sola transacción; crea una salida y una venta por animal, sin guardar el lote ni cambiar la base de datos. La venta de un animal que no está en el censo sigue siendo individual. Tests nuevos: `test_ventas_lote.py`. |
 | 2026-12-10 | **Rol de solo lectura.** Nuevo valor `lector` en `rol_usuario` (migración `d0e1f2a3b4c5`): ve todas las páginas y usa el asistente, pero no puede registrar, editar ni eliminar nada. Quien usa una invitación entra ahora como `lector` (antes, `colaborador`), también con los enlaces ya creados; los miembros existentes conservan su rol. El admin cambia el rol desde Ajustes → Miembros (`PATCH /ganaderias/{id}/usuarios/{usuario_id}`). Todos los endpoints de escritura pasan a usar `require_editor`. En el frontend se ocultan los controles de edición y aparece la etiqueta "Solo lectura" en la barra superior; el rol se refresca al volver a la app. La sección Administrar de Ajustes solo se muestra al admin. Tests nuevos: `test_roles.py`. |
 | 2026-11-03 | Backend en el plan **Starter** de Render (`render.yaml`: `plan: starter`) para que no se duerma. Como el backend ya casi no se reinicia, la comprobación de la clave de Brevo pasa a hacerse también una vez al día (no solo al arrancar). |
 | 2026-11-03 | **Nueva página Gastos.** Tabla `gastos` (migración `c9d0e1f2a3b4`) con categoría (alimentación, veterinario, fincas, otros), tipo, vendedor, precio, fecha y notas. Endpoints `/ganaderias/{id}/gastos` (listar con filtros de año y categoría, crear, editar, borrar), `/gastos/resumen` (totales por año y categoría) y `/gastos/sugerencias` (vendedores y tipos más usados). Página con pestañas Resumen + 4 categorías, desglose por tipo, gráfico anual apilado sin librerías nuevas y vista de tarjetas en móvil. Nueva herramienta del asistente `resumen_gastos`. Visible para todos los miembros de la ganadería. |

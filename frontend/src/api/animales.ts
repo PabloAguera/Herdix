@@ -5,6 +5,7 @@ import type {
   AnimalUpdate,
   AnimalHistorial,
   AnimalSalidaRequest,
+  VentaLoteRequest,
   Nacimiento,
   NacimientoCreate,
   Venta,
@@ -42,6 +43,10 @@ export const animalesApi = {
 
   registrarSalida: (ganaderiaId: number, crotal: string, data: AnimalSalidaRequest) =>
     apiClient.post<AnimalHistorial>(`${base(ganaderiaId)}/${crotal}/salida`, data).then((r) => r.data),
+
+  /** Vende uno o varios animales a la vez. Todo o nada. */
+  venderLote: (ganaderiaId: number, data: VentaLoteRequest) =>
+    apiClient.post<AnimalHistorial[]>(`${base(ganaderiaId)}/ventas-lote`, data).then((r) => r.data),
 
   // ── Historial ─────────────────────────────────────────────────────────
   listarHistorial: (ganaderiaId: number) =>

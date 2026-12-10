@@ -118,6 +118,16 @@ export interface AnimalSalidaRequest {
   notas?: string;
 }
 
+/** Venta de uno o varios animales del censo con los mismos datos (precio por animal). */
+export interface VentaLoteRequest {
+  crotales: string[];
+  fecha_venta: string;
+  precio: string;
+  comprador?: string;
+  destino: DestinoVenta;
+  notas?: string;
+}
+
 // ─── Nacimientos ───────────────────────────────────────────────────────────
 
 export interface Nacimiento {

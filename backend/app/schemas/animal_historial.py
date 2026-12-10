@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.models.animal import Sexo, RolAnimal
 from app.models.animal_historial import MotivoSalida
 from app.models.venta import DestinoVenta
@@ -12,6 +12,19 @@ class AnimalSalidaRequest(BaseModel):
     fecha_salida: date
     motivo_salida: MotivoSalida
     precio: Decimal | None = None
+    comprador: str | None = None
+    destino: DestinoVenta = DestinoVenta.carne
+    notas: str | None = None
+
+
+class VentaLoteRequest(BaseModel):
+    """
+    Venta de uno o varios animales del censo con los mismos datos.
+    El precio es por animal, no el total del lote.
+    """
+    crotales: list[str] = Field(min_length=1, max_length=500)
+    fecha_venta: date
+    precio: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     comprador: str | None = None
     destino: DestinoVenta = DestinoVenta.carne
     notas: str | None = None

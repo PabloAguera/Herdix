@@ -6,14 +6,14 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.animal import Animal, RolAnimal
-from app.models.animal_historial import AnimalHistorial
+from app.models.animal_historial import AnimalHistorial, MotivoSalida
 from app.models.compra import CompraAnio
 from app.models.ganaderia import GanaderiaUsuario, RolUsuario
 from app.models.nacimiento import NacimientoAnio
 from app.models.reproduccion import Prenez
 from app.models.venta import VentaAnio
 from app.schemas.animal import AnimalCreate, AnimalRead, AnimalUpdate, CrotalUpdate
-from app.schemas.animal_historial import AnimalSalidaRequest, AnimalHistorialRead
+from app.schemas.animal_historial import AnimalHistorialRead, AnimalSalidaRequest, VentaLoteRequest
 from app.schemas.nacimiento import NacimientoCreate, NacimientoRead
 
 router = APIRouter(prefix="/ganaderias/{ganaderia_id}/animales", tags=["animales"])
@@ -184,21 +184,11 @@ def eliminar_animal(
     db.commit()
 
 
-@router.post("/{crotal}/salida", response_model=AnimalHistorialRead)
-def registrar_salida(
-    ganaderia_id: int,
-    crotal: str,
-    body: AnimalSalidaRequest,
-    gu: GanaderiaUsuario = Depends(require_editor),
-    db: Session = Depends(get_db),
-):
+def _sacar_del_censo(db: Session, animal: Animal, body: AnimalSalidaRequest) -> AnimalHistorial:
     """
-    Registra la salida de un animal (venta, muerte, depredador, sacrificio, cesión).
-    Copia sus datos a ANIMALES_HISTORIAL y lo elimina de ANIMALES.
-    Si hay precio, también crea un registro en VENTAS_AÑO.
+    Pasa el animal del censo al historial y, si hay precio, anota la venta.
+    No hace commit: quien la llama decide cuándo, para poder agrupar varias salidas.
     """
-    animal = _get_animal_o_404(db, crotal, ganaderia_id)
-
     historial = AnimalHistorial(
         crotal=animal.crotal,
         nombre=animal.nombre,
@@ -224,7 +214,7 @@ def registrar_salida(
             anio=body.fecha_salida.year,
             fecha_exacta=body.fecha_salida,
             crotal_animal=animal.crotal,
-            ganaderia_id=ganaderia_id,
+            ganaderia_id=animal.ganaderia_id,
             comprador=body.comprador,
             precio=body.precio,
             destino=body.destino,
@@ -233,9 +223,81 @@ def registrar_salida(
         db.add(venta)
 
     db.delete(animal)
+    return historial
+
+
+@router.post("/{crotal}/salida", response_model=AnimalHistorialRead)
+def registrar_salida(
+    ganaderia_id: int,
+    crotal: str,
+    body: AnimalSalidaRequest,
+    gu: GanaderiaUsuario = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    """
+    Registra la salida de un animal (venta, muerte, depredador, sacrificio, cesión).
+    Copia sus datos a ANIMALES_HISTORIAL y lo elimina de ANIMALES.
+    Si hay precio, también crea un registro en VENTAS_AÑO.
+    """
+    animal = _get_animal_o_404(db, crotal, ganaderia_id)
+
+    historial = _sacar_del_censo(db, animal, body)
     db.commit()
     db.refresh(historial)
     return historial
+
+
+@router.post("/ventas-lote", response_model=list[AnimalHistorialRead], status_code=status.HTTP_201_CREATED)
+def vender_lote(
+    ganaderia_id: int,
+    body: VentaLoteRequest,
+    gu: GanaderiaUsuario = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    """
+    Vende uno o varios animales con la misma fecha, precio por animal, comprador y destino.
+    Cada animal queda como una venta individual. Es todo o nada: si alguno no se puede
+    vender, no se registra ninguno.
+    """
+    crotales = list(dict.fromkeys(body.crotales))  # sin repetidos, en el mismo orden
+    encontrados = {
+        a.crotal: a
+        for a in db.query(Animal).filter(Animal.ganaderia_id == ganaderia_id, Animal.crotal.in_(crotales))
+    }
+
+    faltan = [c for c in crotales if c not in encontrados]
+    if faltan:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No se ha registrado ninguna venta. Ya no están en el censo: {', '.join(faltan)}",
+        )
+
+    posteriores = [a.nombre or a.crotal for a in encontrados.values() if body.fecha_venta <= a.fecha_nacimiento]
+    if posteriores:
+        raise HTTPException(
+            status_code=400,
+            detail="No se ha registrado ninguna venta. La fecha debe ser posterior al nacimiento de: "
+                   + ", ".join(posteriores),
+        )
+
+    ventas = [
+        _sacar_del_censo(
+            db,
+            encontrados[c],
+            AnimalSalidaRequest(
+                crotal=c,
+                fecha_salida=body.fecha_venta,
+                motivo_salida=MotivoSalida.venta,
+                precio=body.precio,
+                comprador=body.comprador,
+                destino=body.destino,
+                notas=body.notas,
+            ),
+        )
+        for c in crotales
+    ]
+    db.commit()
+    return ventas
 
 
 # ─── Historial ─────────────────────────────────────────────────────────────────
