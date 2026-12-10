@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Search, Trash2, Pencil, AlertTriangle } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, AlertTriangle, ArrowUpDown } from "lucide-react";
 import { PREFIJO_CROTAL_PROVISIONAL } from "@/lib/crotal";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
@@ -369,6 +369,23 @@ function ModalAltaAnimal({
 // ─── Página principal ──────────────────────────────────────────────────────
 
 
+type Orden = "edad-desc" | "edad-asc" | "sexo";
+
+const ORDENES: { value: Orden; label: string }[] = [
+  { value: "edad-desc", label: "Edad: mayor a menor" },
+  { value: "edad-asc", label: "Edad: menor a mayor" },
+  { value: "sexo", label: "Sexo: machos primero" },
+];
+
+/** Compara dos animales según el orden elegido. A igual edad, por nombre y crotal. */
+function compararAnimales(a: Animal, b: Animal, orden: Orden): number {
+  if (orden === "sexo" && a.sexo !== b.sexo) return a.sexo === "macho" ? -1 : 1;
+  // Fechas ISO (aaaa-mm-dd): cuanto antes nació, más edad. Dentro de cada sexo, de mayor a menor
+  const porEdad = a.fecha_nacimiento.localeCompare(b.fecha_nacimiento);
+  if (porEdad !== 0) return orden === "edad-asc" ? -porEdad : porEdad;
+  return (a.nombre ?? "").localeCompare(b.nombre ?? "", "es") || a.crotal.localeCompare(b.crotal);
+}
+
 export function AnimalesPage() {
   const navigate = useNavigate();
   const { ganaderiaActual } = useGanaderiaStore();
@@ -378,6 +395,7 @@ export function AnimalesPage() {
   const [busqueda, setBusqueda] = useState("");
   const [filtroSexo, setFiltroSexo] = useState<"todos" | Sexo>("todos");
   const [filtroRol, setFiltroRol] = useState<"todos" | RolAnimal>("todos");
+  const [orden, setOrden] = useState<Orden>("edad-desc");
   const [modalAbierto, setModalAbierto] = useState(false);
   const [eliminandoCrotal, setEliminandoCrotal] = useState<string | null>(null);
   const [editandoAnimal, setEditandoAnimal] = useState<Animal | null>(null);
@@ -414,7 +432,7 @@ export function AnimalesPage() {
     const coincideSexo = filtroSexo === "todos" || a.sexo === filtroSexo;
     const coincideRol = filtroRol === "todos" || a.rol === filtroRol;
     return coincideTexto && coincideSexo && coincideRol;
-  });
+  }).sort((a, b) => compararAnimales(a, b, orden));
 
   // Animales con crotal provisional pendientes de recibir el oficial
   const pendientesCrotal = animales.filter((a) => a.crotal_provisional);
@@ -499,6 +517,17 @@ export function AnimalesPage() {
             <SelectItem value="recría">Recría</SelectItem>
             <SelectItem value="madre">Madres</SelectItem>
             <SelectItem value="padre">Padres</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
+          <SelectTrigger className="w-full sm:w-60" aria-label="Ordenar">
+            <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+              <ArrowUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <SelectValue />
+            </div>
+          </SelectTrigger>
+          <SelectContent>
+            {ORDENES.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
