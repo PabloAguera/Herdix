@@ -42,6 +42,7 @@ class AnimalHistorialRead(BaseModel):
     padre_desc: str | None
     madre_crotal: str | None
     ganaderia_id: int
+    observaciones: str | None = None
     fecha_salida: date
     motivo_salida: MotivoSalida
     precio: Decimal | None

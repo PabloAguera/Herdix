@@ -65,6 +65,9 @@ class Animal(Base):
         ForeignKey("ganaderias.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
+    # Texto libre del ganadero (vacunas, tratamientos, carácter…). Pasa al historial con el animal.
+    observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     # Alta en la app y crotal provisional.
     # Al nacer, el ganadero aún no tiene el crotal oficial (lo asigna la Consejería),
     # así que se le da un identificador provisional. El crotal de cada animal se puede

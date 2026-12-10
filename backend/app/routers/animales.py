@@ -201,6 +201,7 @@ def _sacar_del_censo(db: Session, animal: Animal, body: AnimalSalidaRequest) -> 
         padre_desc=animal.padre_desc,
         madre_crotal=animal.madre_crotal,
         ganaderia_id=animal.ganaderia_id,
+        observaciones=animal.observaciones,
         fecha_salida=body.fecha_salida,
         motivo_salida=body.motivo_salida,
         precio=body.precio,

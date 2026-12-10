@@ -1,5 +1,5 @@
 from datetime import date
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from app.models.animal import Sexo, RolAnimal, PREFIJO_CROTAL_PROVISIONAL
 
 
@@ -34,6 +34,12 @@ class AnimalUpdate(BaseModel):
     padre_crotal: str | None = None
     padre_desc: str | None = None
     madre_crotal: str | None = None
+    observaciones: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("observaciones")
+    @classmethod
+    def limpiar_observaciones(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
 
 
 class CrotalUpdate(BaseModel):
@@ -54,6 +60,7 @@ class CrotalUpdate(BaseModel):
 
 
 class AnimalRead(AnimalBase):
+    observaciones: str | None = None
     raza_texto: str | None = None
     fecha_alta: date | None = None
     crotal_provisional: bool = False

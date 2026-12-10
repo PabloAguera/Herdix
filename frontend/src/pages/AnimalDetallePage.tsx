@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft, Pencil, LogOut, Check, X, Loader2,
-  Dna, ShoppingCart, TrendingUp, Info, AlertTriangle, Tag,
+  Dna, ShoppingCart, TrendingUp, Info, AlertTriangle, Tag, StickyNote,
 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { mensajeError } from "@/lib/errores";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import type { Animal, AnimalHistorial, Compra, MotivoSalida, DestinoVenta } from "@/types";
@@ -280,6 +281,72 @@ function Seccion({ titulo, icono, children }: {
   );
 }
 
+// ─── Observaciones ─────────────────────────────────────────────────────────
+
+const MAX_OBSERVACIONES = 2000; // mismo límite que el backend
+
+function Observaciones({ texto, editable, onGuardar }: {
+  texto: string | null | undefined;
+  editable: boolean;
+  onGuardar: (texto: string) => Promise<void>;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  const guardar = async () => {
+    setLoading(true);
+    try {
+      await onGuardar(valor);
+      setEditando(false);
+    } catch (err) {
+      // Se mantiene abierto para no perder lo escrito
+      toast({ variant: "destructive", title: "No se pudieron guardar las observaciones", description: mensajeError(err) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (editando) {
+    return (
+      <div className="space-y-3 py-3">
+        <textarea
+          autoFocus rows={4} maxLength={MAX_OBSERVACIONES} value={valor} disabled={loading}
+          onChange={(e) => setValor(e.target.value)} aria-label="Observaciones"
+          placeholder="Ej.: 12/03/2026 vacunada de lengua azul"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        />
+        <div className="flex items-center justify-end gap-2">
+          {valor.length > MAX_OBSERVACIONES - 200 && (
+            <span className="mr-auto text-xs text-muted-foreground">{valor.length}/{MAX_OBSERVACIONES}</span>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setEditando(false)} disabled={loading}>Cancelar</Button>
+          <Button size="sm" onClick={guardar} disabled={loading || valor.trim() === (texto ?? "")}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Guardar
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start justify-between gap-3 py-3">
+      <p className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-base ${texto ? "" : "italic text-muted-foreground"}`}>
+        {texto || "Sin observaciones"}
+      </p>
+      {editable && (
+        <Button variant="outline" size="sm" className="shrink-0"
+          onClick={() => { setValor(texto ?? ""); setEditando(true); }}>
+          <Pencil className="mr-1.5 h-3.5 w-3.5" />
+          {texto ? "Editar" : "Añadir"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 // ─── Página principal ──────────────────────────────────────────────────────
 
 export function AnimalDetallePage() {
@@ -347,6 +414,12 @@ export function AnimalDetallePage() {
     const updated = await animalesApi.actualizar(ganaderiaActual.id, crotal, { [campo]: valor });
     setAnimal(updated);
     toast({ title: "Animal actualizado" });
+  };
+
+  const guardarObservaciones = async (observaciones: string) => {
+    if (!ganaderiaActual || !crotal) return;
+    setAnimal(await animalesApi.actualizar(ganaderiaActual.id, crotal, { observaciones }));
+    toast({ title: "Observaciones guardadas" });
   };
 
   if (loading) {
@@ -465,6 +538,14 @@ export function AnimalDetallePage() {
         />
         <InfoBloque label="Raza" value={datos.raza_texto ?? "Desconocida"} />
       </Seccion>
+
+      {/* ── Observaciones (en el historial, solo si las tiene) ── */}
+      {(enCenso || datos.observaciones) && (
+        <Seccion titulo="Observaciones" icono={<StickyNote className="h-5 w-5" />}>
+          <Observaciones key={datos.crotal} texto={datos.observaciones}
+            editable={enCenso && puedeEditar} onGuardar={guardarObservaciones} />
+        </Seccion>
+      )}
 
       {/* ── Genealogía ── */}
       <Seccion titulo="Genealogía" icono={<Dna className="h-5 w-5" />}>

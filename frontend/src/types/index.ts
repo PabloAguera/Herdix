@@ -65,6 +65,8 @@ export interface Animal {
   padre_desc: string | null;
   madre_crotal: string | null;
   ganaderia_id: number;
+  /** Texto libre del ganadero (vacunas, tratamientos…) */
+  observaciones?: string | null;
   // Crotal provisional y cambio de crotal (solo animales en censo).
   // Cada animal admite un cambio de crotal; después solo el admin puede corregirlo.
   fecha_alta?: string | null;
@@ -94,6 +96,8 @@ export interface AnimalUpdate {
   padre_crotal?: string;
   padre_desc?: string;
   madre_crotal?: string;
+  /** Cadena vacía para borrarlas */
+  observaciones?: string;
 }
 
 // ─── Historial ─────────────────────────────────────────────────────────────

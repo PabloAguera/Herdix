@@ -76,7 +76,8 @@ HERRAMIENTAS: list[dict] = [
         }, "required": []}),
     _tool("detalle_animal",
         "Obtiene todos los datos de un animal concreto (en censo o historial) a partir de su crotal. "
-        "Incluye composición racial, genealogía y, si ya salió, el motivo y fecha de salida.",
+        "Incluye composición racial, genealogía, las observaciones anotadas por el ganadero (vacunas, "
+        "tratamientos, etc.) y, si ya salió, el motivo y fecha de salida.",
         {"type": "object", "properties": {
             "crotal": {"type": "string", "description": "Crotal completo del animal"},
         }, "required": ["crotal"]}),
@@ -229,6 +230,7 @@ def _detalle_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
             "composicion_racial": animal.composicion_racial,
             "madre_crotal": animal.madre_crotal,
             "padre_crotal": animal.padre_crotal,
+            "observaciones": animal.observaciones,
         }
 
     historial = db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
@@ -244,6 +246,7 @@ def _detalle_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
             "raza": _raza_texto(historial.composicion_racial),
             "fecha_salida": _s(historial.fecha_salida),
             "motivo_salida": historial.motivo_salida,
+            "observaciones": historial.observaciones,
         }
 
     return {"encontrado": False, "mensaje": f"No se encontró ningún animal con crotal {crotal}."}

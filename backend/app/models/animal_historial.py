@@ -44,6 +44,9 @@ class AnimalHistorial(Base):
         ForeignKey("ganaderias.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
+    # Observaciones que tenía el animal en el censo (distintas de las notas de la salida)
+    observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     # Datos de salida
     fecha_salida: Mapped[date] = mapped_column(Date, nullable=False)
     motivo_salida: Mapped[MotivoSalida] = mapped_column(
