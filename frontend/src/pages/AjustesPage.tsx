@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Link, Loader2, Plus, Trash2, UserMinus, Users } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
+import { useToast } from "@/hooks/use-toast";
+import { ROL_LABEL, ROLES_ASIGNABLES, type RolAsignable } from "@/lib/roles";
 import { useAuthStore } from "@/stores/authStore";
 import { ganaderiasApi } from "@/api/ganaderias";
 import { authApi } from "@/api/auth";
@@ -10,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Invitacion, Miembro, TipoGanaderia } from "@/types";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { mensajeError } from "@/lib/errores";
@@ -149,7 +153,7 @@ function UnirseCard() {
       await authApi.usarInvitacion(tokenOnly);
       await fetchGanaderias();
       setToken("");
-      setSuccess("Te has unido a la ganadería correctamente.");
+      setSuccess("Te has unido a la ganadería con acceso de solo lectura. El administrador puede darte permiso para editar.");
     } catch (e: any) {
       const detail = e?.response?.data?.detail;
       if (detail === "Token no encontrado o revocado") {
@@ -324,7 +328,7 @@ function InvitacionesCard({ ganaderiaId }: { ganaderiaId: number }) {
             Invitaciones
           </CardTitle>
           <CardDescription>
-            Genera enlaces para que otros ganaderos se unan como colaboradores.
+            Quien use el enlace entrará con acceso de solo lectura. Después puedes cambiarle el rol en Miembros.
           </CardDescription>
         </div>
         <Button size="sm" onClick={handleCrear} disabled={creando}>
@@ -424,6 +428,8 @@ function MiembrosCard({
 }) {
   const [miembros, setMiembros] = useState<Miembro[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cambiandoId, setCambiandoId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const cargar = async () => {
     try {
@@ -439,6 +445,19 @@ function MiembrosCard({
   useEffect(() => {
     cargar();
   }, [ganaderiaId]);
+
+  const handleCambiarRol = async (m: Miembro, rol: RolAsignable) => {
+    setCambiandoId(m.usuario_id);
+    try {
+      const actualizado = await ganaderiasApi.cambiarRol(ganaderiaId, m.usuario_id, rol);
+      setMiembros((prev) => prev.map((x) => (x.usuario_id === m.usuario_id ? actualizado : x)));
+      toast({ title: "Rol actualizado", description: `${m.nombre}: ${ROL_LABEL[rol].toLowerCase()}.` });
+    } catch (err) {
+      toast({ variant: "destructive", title: "No se pudo cambiar el rol", description: mensajeError(err) });
+    } finally {
+      setCambiandoId(null);
+    }
+  };
 
   const handleExpulsar = async (usuarioId: number) => {
     try {
@@ -460,7 +479,7 @@ function MiembrosCard({
           Miembros ({miembros.length})
         </CardTitle>
         <CardDescription>
-          Usuarios con acceso a esta ganadería.
+          Usuarios con acceso a esta ganadería y lo que puede hacer cada uno.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -468,26 +487,38 @@ function MiembrosCard({
           {miembros.map((m) => (
             <div
               key={m.usuario_id}
-              className="flex items-center justify-between rounded-md border px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
             >
-              <div>
-                <p className="text-sm font-medium">{m.nombre}</p>
-                <p className="text-xs text-muted-foreground">{m.email}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{m.nombre}</p>
+                <p className="truncate text-xs text-muted-foreground">{m.email}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge
-                  variant={m.rol === "admin" ? "default" : "secondary"}
-                  className="text-xs capitalize"
-                >
-                  {m.rol}
-                </Badge>
+                {m.rol === "admin" ? (
+                  <Badge className="text-xs">{ROL_LABEL.admin}</Badge>
+                ) : (
+                  <Select
+                    value={m.rol}
+                    onValueChange={(v) => handleCambiarRol(m, v as RolAsignable)}
+                    disabled={cambiandoId === m.usuario_id}
+                  >
+                    <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Rol de ${m.nombre}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLES_ASIGNABLES.map((r) => (
+                        <SelectItem key={r.value} value={r.value}>{ROL_LABEL[r.value]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 {m.rol !== "admin" && m.usuario_id !== currentUserId && (
                   <Button
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7 text-destructive hover:text-destructive"
                     onClick={() => handleExpulsar(m.usuario_id)}
-                    title="Expulsar colaborador"
+                    title="Expulsar de la ganadería"
                   >
                     <UserMinus className="h-3.5 w-3.5" />
                   </Button>
@@ -496,6 +527,13 @@ function MiembrosCard({
             </div>
           ))}
         </div>
+        <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
+          {ROLES_ASIGNABLES.map((r) => (
+            <li key={r.value}>
+              <span className="font-semibold">{ROL_LABEL[r.value]}:</span> {r.descripcion}.
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );
@@ -573,6 +611,7 @@ function CambiarPasswordCard() {
 
 export function AjustesPage() {
   const { ganaderiaActual } = useGanaderiaStore();
+  const { esAdmin } = usePermisos();
   const { usuario } = useAuthStore();
 
   return (
@@ -609,7 +648,7 @@ export function AjustesPage() {
       </section>
 
       {/* ── Administración de la ganadería actual (solo admins) ── */}
-      {ganaderiaActual && usuario && (
+      {ganaderiaActual && usuario && esAdmin && (
         <>
           <Separator />
           <section className="space-y-3">

@@ -5,6 +5,7 @@ import {
   ShoppingCart, Heart, AlertTriangle, CalendarClock,
 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ function diasParaParto(fechaEsperada: string): number {
 
 export function DashboardPage() {
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [stats, setStats] = useState<Stats | null>(null);
   const [partosProximos, setPartosProximos] = useState<Prenez[]>([]);
   const [nombrePorCrotal, setNombrePorCrotal] = useState<Record<string, string>>({});
@@ -120,15 +122,15 @@ export function DashboardPage() {
     {
       to: "/animales",
       label: "Ver animales",
-      desc: "Gestiona el censo actual",
+      desc: puedeEditar ? "Gestiona el censo actual" : "Consulta el censo actual",
       icon: Beef,
       iconBg: "bg-green-100 text-green-700",
       border: "hover:border-green-300",
     },
     {
       to: "/nacimientos",
-      label: "Registrar nacimiento",
-      desc: `Añade ${cfg.cria_singular === "potro" ? "un potro" : "un ternero"}`,
+      label: puedeEditar ? "Registrar nacimiento" : "Ver nacimientos",
+      desc: !puedeEditar ? "Consulta los partos de cada año" : `Añade ${cfg.cria_singular === "potro" ? "un potro" : "un ternero"}`,
       icon: Baby,
       iconBg: "bg-blue-100 text-blue-700",
       border: "hover:border-blue-300",
@@ -136,23 +138,23 @@ export function DashboardPage() {
     {
       to: "/reproduccion",
       label: "Reproducción",
-      desc: "Gestiona preñeces y partos",
+      desc: puedeEditar ? "Gestiona preñeces y partos" : "Consulta preñeces y partos",
       icon: Heart,
       iconBg: "bg-pink-100 text-pink-700",
       border: "hover:border-pink-300",
     },
     {
       to: "/ventas",
-      label: "Registrar venta",
-      desc: "Anota una salida",
+      label: puedeEditar ? "Registrar venta" : "Ver ventas",
+      desc: puedeEditar ? "Anota una salida" : "Consulta las salidas",
       icon: TrendingUp,
       iconBg: "bg-amber-100 text-amber-700",
       border: "hover:border-amber-300",
     },
     {
       to: "/compras",
-      label: "Registrar compra",
-      desc: "Añade un animal adquirido",
+      label: puedeEditar ? "Registrar compra" : "Ver compras",
+      desc: puedeEditar ? "Añade un animal adquirido" : "Consulta los animales adquiridos",
       icon: ShoppingCart,
       iconBg: "bg-teal-100 text-teal-700",
       border: "hover:border-teal-300",

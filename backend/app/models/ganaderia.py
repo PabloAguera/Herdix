@@ -13,8 +13,9 @@ class TipoGanaderia(str, PyEnum):
 
 
 class RolUsuario(str, PyEnum):
-    admin = "admin"
-    colaborador = "colaborador"
+    admin = "admin"              # Todo, incluida la gestión de miembros
+    colaborador = "colaborador"  # Registra y modifica datos
+    lector = "lector"            # Solo lectura: ve las páginas y usa el asistente
 
 
 class EstadoInvitacion(str, PyEnum):
@@ -74,7 +75,7 @@ class GanaderiaUsuario(Base):
         ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True
     )
     rol: Mapped[RolUsuario] = mapped_column(
-        Enum(RolUsuario, name="rol_usuario"), nullable=False, default=RolUsuario.colaborador
+        Enum(RolUsuario, name="rol_usuario"), nullable=False, default=RolUsuario.lector
     )
     joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { LogOut, User, Search, X, Menu } from "lucide-react";
+import { LogOut, User, Search, X, Menu, Eye } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { animalesApi } from "@/api/animales";
@@ -125,6 +126,7 @@ interface TopBarProps {
 export function TopBar({ onMenuClick }: TopBarProps) {
   const { usuario, logout } = useAuthStore();
   const { limpiar } = useGanaderiaStore();
+  const { esLector } = usePermisos();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -146,6 +148,15 @@ export function TopBar({ onMenuClick }: TopBarProps) {
         <BuscadorGlobal />
       </div>
       <div className="flex items-center gap-1 sm:gap-3">
+        {esLector && (
+          <span
+            title="Puedes consultar esta ganadería, pero no modificarla. El administrador puede darte permiso para editar."
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            Solo lectura
+          </span>
+        )}
         <div className="hidden items-center gap-2 text-sm font-medium text-muted-foreground sm:flex">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
             <User className="h-4 w-4" />

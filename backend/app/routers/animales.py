@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, get_ganaderia_usuario
+from app.core.deps import get_current_user, get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.animal import Animal, RolAnimal
 from app.models.animal_historial import AnimalHistorial
@@ -69,7 +69,7 @@ def listar_animales(
 def crear_animal(
     ganaderia_id: int,
     body: AnimalCreate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Añade un animal al censo activo."""
@@ -108,7 +108,7 @@ def actualizar_animal(
     ganaderia_id: int,
     crotal: str,
     body: AnimalUpdate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Actualiza campos editables del animal."""
@@ -128,7 +128,7 @@ def cambiar_crotal(
     ganaderia_id: int,
     crotal: str,
     body: CrotalUpdate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """
@@ -175,7 +175,7 @@ def cambiar_crotal(
 def eliminar_animal(
     ganaderia_id: int,
     crotal: str,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Elimina un animal del censo (borrado físico, solo si fue introducido por error)."""
@@ -189,7 +189,7 @@ def registrar_salida(
     ganaderia_id: int,
     crotal: str,
     body: AnimalSalidaRequest,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """
@@ -253,7 +253,7 @@ def listar_historial(
 def eliminar_historial(
     ganaderia_id: int,
     crotal: str,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Elimina una entrada del historial (borrado físico, solo si fue introducida por error)."""
@@ -270,7 +270,7 @@ def eliminar_historial(
 def registrar_nacimiento(
     ganaderia_id: int,
     body: NacimientoCreate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """
@@ -362,7 +362,7 @@ def listar_nacimientos(
 def eliminar_nacimiento(
     ganaderia_id: int,
     nacimiento_id: int,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Elimina un registro de nacimiento (no elimina el animal del censo)."""

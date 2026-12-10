@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TrendingUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import type { Animal, AnimalHistorial, DestinoVenta, Sexo, Venta } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -305,6 +306,7 @@ const MOTIVO_CONFIG: Record<string, { label: string }> = {
 export function VentasPage() {
   const navigate = useNavigate();
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [salidas, setSalidas] = useState<AnimalHistorial[]>([]);
   const [destinoMap, setDestinoMap] = useState<Record<string, DestinoVenta>>({});
   const [animales, setAnimales] = useState<Animal[]>([]);
@@ -399,10 +401,12 @@ export function VentasPage() {
               {ANIOS.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button onClick={() => setModalAbierto(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Registrar venta
-          </Button>
+          {puedeEditar && (
+            <Button onClick={() => setModalAbierto(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Registrar venta
+            </Button>
+          )}
         </div>
       </div>
 
@@ -429,9 +433,11 @@ export function VentasPage() {
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
           <TrendingUp className="h-10 w-10 opacity-30" />
           <p className="font-medium">No hay salidas registradas en {anio}</p>
-          <p className="text-xs">
-            Usa "Registrar venta" o da de baja un animal desde su ficha.
-          </p>
+          {puedeEditar && (
+            <p className="text-xs">
+              Usa "Registrar venta" o da de baja un animal desde su ficha.
+            </p>
+          )}
         </Card>
       ) : (
         <div className="rounded-lg border overflow-x-auto">
@@ -468,10 +474,12 @@ export function VentasPage() {
                   </td>
                   <td className="px-5 py-4 text-base text-foreground">{s.notas ?? "—"}</td>
                   <td className="px-5 py-4 text-right">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={(e) => { e.stopPropagation(); setEliminandoCrotal(s.crotal); }}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {puedeEditar && (
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={(e) => { e.stopPropagation(); setEliminandoCrotal(s.crotal); }}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

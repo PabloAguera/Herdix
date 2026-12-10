@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Search, History, Loader2, Trash2, ArrowUpCircle, ArrowDownCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import type { AnimalHistorial, Compra, DestinoVenta, MotivoSalida, Venta } from "@/types";
@@ -16,6 +17,7 @@ type Vista = "salidas" | "entradas";
 
 export function HistorialPage() {
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [vista, setVista] = useState<Vista>("salidas");
 
   // ── Salidas ────────────────────────────────────────────────────────────────
@@ -214,10 +216,12 @@ export function HistorialPage() {
                       </td>
                       <td className="px-5 py-4 text-base text-foreground">{a.comprador ?? "—"}</td>
                       <td className="px-5 py-4 text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={(e) => { e.stopPropagation(); setEliminandoCrotal(a.crotal); }}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {puedeEditar && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); setEliminandoCrotal(a.crotal); }}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -279,10 +283,12 @@ export function HistorialPage() {
                       </td>
                       <td className="px-5 py-4 text-base text-foreground">{c.notas ?? "—"}</td>
                       <td className="px-5 py-4 text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={(e) => { e.stopPropagation(); setEliminandoCompraId(c.id); }}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {puedeEditar && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); setEliminandoCompraId(c.id); }}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

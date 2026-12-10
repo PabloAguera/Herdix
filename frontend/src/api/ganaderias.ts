@@ -1,5 +1,6 @@
 import apiClient from "./client";
 import type { Ganaderia, Invitacion, Miembro, TipoGanaderia } from "@/types";
+import type { RolAsignable } from "@/lib/roles";
 
 export const ganaderiasApi = {
   listar: () =>
@@ -17,6 +18,11 @@ export const ganaderiasApi = {
   // Miembros
   listarMiembros: (ganaderiaId: number) =>
     apiClient.get<Miembro[]>(`/ganaderias/${ganaderiaId}/usuarios`).then((r) => r.data),
+
+  cambiarRol: (ganaderiaId: number, usuarioId: number, rol: RolAsignable) =>
+    apiClient
+      .patch<Miembro>(`/ganaderias/${ganaderiaId}/usuarios/${usuarioId}`, { rol })
+      .then((r) => r.data),
 
   // Invitaciones
   crearInvitacion: (ganaderiaId: number) =>

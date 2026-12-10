@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel
 from app.models.ganaderia import RolUsuario, EstadoInvitacion, TipoGanaderia
 
@@ -50,6 +51,11 @@ class InvitacionRead(BaseModel):
 
 class InvitacionUsar(BaseModel):
     token: str
+
+
+class MiembroRolUpdate(BaseModel):
+    # "admin" no se puede asignar: el admin de la ganadería es quien la creó
+    rol: Literal[RolUsuario.lector, RolUsuario.colaborador]
 
 
 class MiembroRead(BaseModel):

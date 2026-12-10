@@ -229,6 +229,7 @@ def usar_invitacion(
 ):
     """
     El usuario autenticado usa un token de invitación para unirse a una ganadería.
+    Entra siempre con rol de solo lectura; el admin decide después si puede editar.
     """
     inv = db.query(Invitacion).filter_by(token=body.token).first()
     if not inv or inv.estado != EstadoInvitacion.activa:
@@ -250,8 +251,8 @@ def usar_invitacion(
     gu = GanaderiaUsuario(
         ganaderia_id=inv.ganaderia_id,
         usuario_id=current_user.id,
-        rol=RolUsuario.colaborador,
+        rol=RolUsuario.lector,  # el admin puede ascenderlo después
     )
     db.add(gu)
     db.commit()
-    return {"message": f"Te has unido a la ganadería #{inv.ganaderia_id} como colaborador"}
+    return {"message": f"Te has unido a la ganadería #{inv.ganaderia_id} con acceso de solo lectura"}

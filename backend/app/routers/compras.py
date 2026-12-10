@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_ganaderia_usuario
+from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import GanaderiaUsuario
 from app.models.compra import CompraAnio
@@ -27,7 +27,7 @@ def listar_compras(
 def registrar_compra(
     ganaderia_id: int,
     body: CompraCreate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     compra = CompraAnio(**body.model_dump())
@@ -41,7 +41,7 @@ def registrar_compra(
 def eliminar_compra(
     ganaderia_id: int,
     compra_id: int,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     compra = db.query(CompraAnio).filter_by(id=compra_id, ganaderia_id=ganaderia_id).first()

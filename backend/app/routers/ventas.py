@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_ganaderia_usuario
+from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import GanaderiaUsuario
 from app.models.venta import VentaAnio
@@ -27,7 +27,7 @@ def listar_ventas(
 def eliminar_venta(
     ganaderia_id: int,
     venta_id: int,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Elimina un registro de venta (no restaura el animal al censo)."""

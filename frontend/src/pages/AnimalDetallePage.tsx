@@ -5,6 +5,7 @@ import {
   Dna, ShoppingCart, TrendingUp, Info, AlertTriangle, Tag,
 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import type { Animal, AnimalHistorial, Compra, MotivoSalida, DestinoVenta } from "@/types";
@@ -284,6 +285,7 @@ function Seccion({ titulo, icono, children }: {
 export function AnimalDetallePage() {
   const { crotal } = useParams<{ crotal: string }>();
   const { ganaderiaActual } = useGanaderiaStore();
+  const { esAdmin, puedeEditar } = usePermisos();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -361,8 +363,7 @@ export function AnimalDetallePage() {
 
   const enCenso = animal !== null;
   // Un cambio de crotal por animal; el admin de la ganadería puede corregirlo siempre
-  const esAdmin = ganaderiaActual?.mi_rol === "admin";
-  const puedeCambiarCrotal = enCenso && (!!animal!.crotal_editable || esAdmin);
+  const puedeCambiarCrotal = enCenso && puedeEditar && (!!animal!.crotal_editable || esAdmin);
 
   const edadMeses = Math.floor(
     (Date.now() - new Date(datos.fecha_nacimiento).getTime()) / (1000 * 60 * 60 * 24 * 30.44)
@@ -408,7 +409,7 @@ export function AnimalDetallePage() {
             )}
           </div>
         </div>
-        {enCenso && (
+        {enCenso && puedeEditar && (
           <Button variant="destructive" onClick={() => setModalSalida(true)}>
             <LogOut className="h-4 w-4 mr-2" />
             Registrar salida
@@ -437,10 +438,14 @@ export function AnimalDetallePage() {
       <Seccion titulo="Datos del animal" icono={<Info className="h-5 w-5" />}>
         {enCenso ? (
           <>
-            <div className="py-3 border-b">
-              <CampoEditable label="Nombre" valor={animal!.nombre ?? ""}
-                onGuardar={(v) => actualizarCampo("nombre", v)} />
-            </div>
+            {puedeEditar ? (
+              <div className="py-3 border-b">
+                <CampoEditable label="Nombre" valor={animal!.nombre ?? ""}
+                  onGuardar={(v) => actualizarCampo("nombre", v)} />
+              </div>
+            ) : (
+              <InfoBloque label="Nombre" value={animal!.nombre} />
+            )}
             <div className="py-3 border-b">
               <div className="flex items-center justify-between group">
                 <span className="text-sm font-medium text-muted-foreground w-36 shrink-0">Rol</span>

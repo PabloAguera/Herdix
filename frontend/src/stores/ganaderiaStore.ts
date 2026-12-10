@@ -20,14 +20,17 @@ export const useGanaderiaStore = create<GanaderiaState>()(
 
       fetchGanaderias: async () => {
         const ganaderias = await ganaderiasApi.listar();
-        set((state) => ({
-          ganaderias,
+        set((state) => {
+          const actual = state.ganaderiaActual;
           // Usa la versión recién descargada de la actual (con mi_rol actualizado);
           // si ya no está en la lista, la resetea
-          ganaderiaActual:
-            (state.ganaderiaActual && ganaderias.find((g) => g.id === state.ganaderiaActual!.id)) ||
-            (ganaderias[0] ?? null),
-        }));
+          const nueva = (actual && ganaderias.find((g) => g.id === actual.id)) || (ganaderias[0] ?? null);
+          // Si nada ha cambiado se conserva el mismo objeto, para que las páginas no recarguen sus datos
+          const igual =
+            actual && nueva && actual.id === nueva.id && actual.nombre === nueva.nombre &&
+            actual.tipo === nueva.tipo && actual.mi_rol === nueva.mi_rol;
+          return { ganaderias, ganaderiaActual: igual ? actual : nueva };
+        });
       },
 
       seleccionarGanaderia: (ganaderia) => set({ ganaderiaActual: ganaderia }),

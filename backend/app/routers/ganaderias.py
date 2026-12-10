@@ -6,7 +6,7 @@ from app.core.deps import get_current_user, get_ganaderia_usuario, require_admin
 from app.db.database import get_db
 from app.models.usuario import Usuario
 from app.models.ganaderia import Ganaderia, GanaderiaUsuario, Invitacion, RolUsuario, EstadoInvitacion
-from app.schemas.ganaderia import GanaderiaCreate, GanaderiaRead, GanaderiaUpdate, InvitacionRead, MiembroRead
+from app.schemas.ganaderia import GanaderiaCreate, GanaderiaRead, GanaderiaUpdate, InvitacionRead, MiembroRead, MiembroRolUpdate
 
 router = APIRouter(prefix="/ganaderias", tags=["ganaderías"])
 
@@ -157,6 +157,34 @@ def revocar_invitacion(
     db.commit()
 
 
+@router.patch("/{ganaderia_id}/usuarios/{usuario_id}", response_model=MiembroRead)
+def cambiar_rol_miembro(
+    ganaderia_id: int,
+    usuario_id: int,
+    body: MiembroRolUpdate,
+    gu: GanaderiaUsuario = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Cambia el rol de un miembro entre solo lectura y colaborador (solo admin)."""
+    target = db.query(GanaderiaUsuario).filter_by(
+        ganaderia_id=ganaderia_id, usuario_id=usuario_id
+    ).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado en esta ganadería")
+    if target.rol == RolUsuario.admin:
+        raise HTTPException(status_code=403, detail="No puedes cambiar el rol del administrador")
+    target.rol = body.rol
+    db.commit()
+    db.refresh(target)
+    return MiembroRead(
+        usuario_id=target.usuario_id,
+        nombre=target.usuario.nombre,
+        email=target.usuario.email,
+        rol=target.rol,
+        joined_at=target.joined_at,
+    )
+
+
 @router.delete("/{ganaderia_id}/usuarios/{usuario_id}", status_code=status.HTTP_204_NO_CONTENT)
 def expulsar_usuario(
     ganaderia_id: int,
@@ -164,7 +192,7 @@ def expulsar_usuario(
     gu: GanaderiaUsuario = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Expulsa a un colaborador de la ganadería (solo admin)."""
+    """Expulsa a un miembro de la ganadería (solo admin)."""
     target = db.query(GanaderiaUsuario).filter_by(
         ganaderia_id=ganaderia_id, usuario_id=usuario_id
     ).first()

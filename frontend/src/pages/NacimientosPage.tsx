@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Baby, Loader2, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import { normalizarRaza } from "@/lib/utils";
@@ -317,6 +318,7 @@ function DialogEliminar({ open, onCancel, onConfirm }: {
 export function NacimientosPage() {
   const navigate = useNavigate();
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [nacimientos, setNacimientos] = useState<Nacimiento[]>([]);
   const [animales, setAnimales] = useState<Animal[]>([]);
   const [anio, setAnio] = useState(ANIO_ACTUAL);
@@ -377,10 +379,12 @@ export function NacimientosPage() {
               {ANIOS.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button onClick={() => setModalAbierto(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            Registrar nacimiento
-          </Button>
+          {puedeEditar && (
+            <Button onClick={() => setModalAbierto(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Registrar nacimiento
+            </Button>
+          )}
         </div>
       </div>
 
@@ -392,7 +396,9 @@ export function NacimientosPage() {
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
           <Baby className="h-10 w-10 opacity-30" />
           <p className="font-medium">No hay nacimientos registrados en {anio}</p>
-          <Button variant="outline" size="sm" onClick={() => setModalAbierto(true)}>Registrar el primero</Button>
+          {puedeEditar && (
+            <Button variant="outline" size="sm" onClick={() => setModalAbierto(true)}>Registrar el primero</Button>
+          )}
         </Card>
       ) : (
         <div className="rounded-lg border overflow-x-auto">
@@ -427,10 +433,12 @@ export function NacimientosPage() {
                   </td>
                   <td className="px-5 py-4 text-base text-foreground">{n.notas ?? "—"}</td>
                   <td className="px-5 py-4 text-right">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={(e) => { e.stopPropagation(); setEliminandoId(n.id); }}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {puedeEditar && (
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={(e) => { e.stopPropagation(); setEliminandoId(n.id); }}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import extract, func
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_ganaderia_usuario
+from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import GanaderiaUsuario
 from app.models.gasto import CategoriaGasto, Gasto
@@ -48,7 +48,7 @@ def listar_gastos(
 def registrar_gasto(
     ganaderia_id: int,
     body: GastoCreate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     gasto = Gasto(ganaderia_id=ganaderia_id, **body.model_dump())
@@ -63,7 +63,7 @@ def actualizar_gasto(
     ganaderia_id: int,
     gasto_id: int,
     body: GastoUpdate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     gasto = _get_gasto_o_404(db, gasto_id, ganaderia_id)
@@ -92,7 +92,7 @@ def actualizar_gasto(
 def eliminar_gasto(
     ganaderia_id: int,
     gasto_id: int,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     db.delete(_get_gasto_o_404(db, gasto_id, ganaderia_id))

@@ -250,7 +250,7 @@ def test_cambiar_crotal_duplicado(client, usuario_y_token, ganaderia):
 
 
 def _colaborador(client, db, ganaderia_id, headers_admin, email="colab-crotal@test.es"):
-    """Crea un usuario verificado que se une a la ganadería como colaborador; devuelve sus headers."""
+    """Crea un usuario verificado que se une a la ganadería y el admin asciende a colaborador; devuelve sus headers."""
     from app.models.usuario import Usuario
 
     client.post("/auth/register", json={"nombre": "Colab", "email": email, "password": "colab1234"})
@@ -260,6 +260,10 @@ def _colaborador(client, db, ganaderia_id, headers_admin, email="colab-crotal@te
     headers = {"Authorization": f"Bearer {token}"}
     inv = client.post(f"/ganaderias/{ganaderia_id}/invitaciones", headers=headers_admin).json()
     assert client.post("/auth/invitacion/usar", json={"token": inv["token"]}, headers=headers).status_code == 200
+    # Las invitaciones entran como solo lectura: el admin lo asciende
+    uid = client.get("/auth/me", headers=headers).json()["id"]
+    resp = client.patch(f"/ganaderias/{ganaderia_id}/usuarios/{uid}", json={"rol": "colaborador"}, headers=headers_admin)
+    assert resp.status_code == 200
     return headers
 
 
@@ -274,7 +278,7 @@ def test_crotal_solo_un_cambio_para_colaboradores(client, usuario_y_token, ganad
     provisional = _nacimiento_provisional(client, headers_admin, gid, madre)
     headers_colab = _colaborador(client, db, gid, headers_admin)
 
-    # Primer cambio (provisional → oficial): permitido a cualquier miembro, sin plazo
+    # Primer cambio (provisional → oficial): permitido a los colaboradores, sin plazo
     resp = _cambiar(client, headers_colab, gid, provisional, "ES120000076")
     assert resp.status_code == 200, resp.text
     assert resp.json()["crotal_cambiado"] is True

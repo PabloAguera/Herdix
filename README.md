@@ -48,14 +48,14 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 - Al cambiar o restablecer la contraseña **se cierran las sesiones abiertas en el resto de dispositivos** (`token_version` dentro del JWT)
 - **Límite de intentos** en login (5 por email cada 5 min), registro y envío de correos, contra fuerza bruta y spam
 - Los enlaces de los correos se guardan solo como hash SHA-256 en la BD, y las respuestas de "olvidé mi contraseña" son idénticas exista o no la cuenta
-- Roles por ganadería: **admin** y **colaborador**
-- Sistema de invitaciones mediante enlace: el admin genera un enlace `/invitacion/<token>`; quien lo abre se une a la ganadería como colaborador. Si aún no tiene cuenta, se le lleva al registro y la invitación se aplica sola al confirmar el correo
+- Roles por ganadería: **admin**, **colaborador** y **solo lectura** (`lector`)
+- Sistema de invitaciones mediante enlace: el admin genera un enlace `/invitacion/<token>`; quien lo abre se une a la ganadería con acceso de **solo lectura**, y el admin puede ascenderlo después a colaborador. Si aún no tiene cuenta, se le lleva al registro y la invitación se aplica sola al confirmar el correo
 - Un usuario puede pertenecer a varias ganaderías con roles distintos en cada una
 
 ### Gestión de ganaderías
 - Crear ganaderías de tipo **bovino** o **equino**
 - Renombrar (solo admin)
-- Listar miembros y expulsar colaboradores (solo admin)
+- Listar miembros, cambiarles el rol entre solo lectura y colaborador, y expulsarlos (solo admin)
 - Generar y revocar enlaces de invitación (solo admin)
 
 ### Censo de animales
@@ -316,18 +316,20 @@ La app queda con su propio icono, se abre a pantalla completa y no requiere abri
 
 ## Roles y permisos
 
-| Acción | Admin | Colaborador |
-|---|---|---|
-| Ver y gestionar animales | ✓ | ✓ |
-| Registrar nacimientos, ventas, compras | ✓ | ✓ |
-| Ver y registrar gastos | ✓ | ✓ |
-| Gestionar preñeces | ✓ | ✓ |
-| Usar el asistente IA | ✓ | ✓ |
-| Cambiar el crotal de un animal (una vez) | ✓ | ✓ |
-| Corregir un crotal ya cambiado | ✓ | — |
-| Renombrar la ganadería | ✓ | — |
-| Crear y revocar invitaciones | ✓ | — |
-| Ver y expulsar miembros | ✓ | — |
+| Acción | Admin | Colaborador | Solo lectura |
+|---|---|---|---|
+| Ver todas las páginas (animales, nacimientos, reproducción, ventas, compras, gastos, historial) | ✓ | ✓ | ✓ |
+| Usar el asistente IA (solo consulta datos) | ✓ | ✓ | ✓ |
+| Dar de alta, editar y eliminar animales | ✓ | ✓ | — |
+| Registrar nacimientos, ventas, compras y gastos | ✓ | ✓ | — |
+| Gestionar preñeces | ✓ | ✓ | — |
+| Cambiar el crotal de un animal (una vez) | ✓ | ✓ | — |
+| Corregir un crotal ya cambiado | ✓ | — | — |
+| Renombrar la ganadería | ✓ | — | — |
+| Crear y revocar invitaciones | ✓ | — | — |
+| Ver miembros, cambiarles el rol y expulsarlos | ✓ | — | — |
+
+Quien se une con una invitación entra siempre como **solo lectura**. El rol se comprueba en el backend en cada petición (`require_editor` y `require_admin` en `core/deps.py`), así que un cambio de rol se aplica al momento; el frontend (`usePermisos`) solo oculta los botones. **Todo endpoint nuevo que escriba datos debe usar `require_editor`**: `test_roles.py` recorre todas las rutas y falla si alguno se queda sin proteger.
 
 ---
 
@@ -348,7 +350,7 @@ La app queda con su propio icono, se abre a pantalla completa y no requiere abri
 Ideas ya habladas que aún no están implementadas:
 
 - **Registro de actividad**: ver qué acciones se hacen en cada ganadería y quién las hace (página Actividad e historial en la ficha de cada animal)
-- **Roles**: poder ascender a un colaborador a admin (varios admins por ganadería) y ocultar a los colaboradores las opciones de Ajustes que no pueden usar
+- **Roles**: poder ascender a un colaborador a admin (varios admins por ganadería)
 - **Invitaciones entre dispositivos**: ahora la invitación pendiente se guarda en el navegador donde se abrió el enlace; si se confirma el correo en otro dispositivo hay que volver a abrir el enlace. La idea es enviarla con el registro y aplicarla en el servidor
 - **Ingresos en el dashboard**: revisar los registros huérfanos de `ventas_anio` que quedan al borrar desde el historial antes de volver a mostrar el importe (ver changelog del 2026-09-21); es necesario también para un futuro balance ingresos − gastos
 - **Eliminar mi cuenta** (RGPD)
@@ -361,6 +363,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-10 | **Rol de solo lectura.** Nuevo valor `lector` en `rol_usuario` (migración `d0e1f2a3b4c5`): ve todas las páginas y usa el asistente, pero no puede registrar, editar ni eliminar nada. Quien usa una invitación entra ahora como `lector` (antes, `colaborador`), también con los enlaces ya creados; los miembros existentes conservan su rol. El admin cambia el rol desde Ajustes → Miembros (`PATCH /ganaderias/{id}/usuarios/{usuario_id}`). Todos los endpoints de escritura pasan a usar `require_editor`. En el frontend se ocultan los controles de edición y aparece la etiqueta "Solo lectura" en la barra superior; el rol se refresca al volver a la app. La sección Administrar de Ajustes solo se muestra al admin. Tests nuevos: `test_roles.py`. |
 | 2026-11-03 | Backend en el plan **Starter** de Render (`render.yaml`: `plan: starter`) para que no se duerma. Como el backend ya casi no se reinicia, la comprobación de la clave de Brevo pasa a hacerse también una vez al día (no solo al arrancar). |
 | 2026-11-03 | **Nueva página Gastos.** Tabla `gastos` (migración `c9d0e1f2a3b4`) con categoría (alimentación, veterinario, fincas, otros), tipo, vendedor, precio, fecha y notas. Endpoints `/ganaderias/{id}/gastos` (listar con filtros de año y categoría, crear, editar, borrar), `/gastos/resumen` (totales por año y categoría) y `/gastos/sugerencias` (vendedores y tipos más usados). Página con pestañas Resumen + 4 categorías, desglose por tipo, gráfico anual apilado sin librerías nuevas y vista de tarjetas en móvil. Nueva herramienta del asistente `resumen_gastos`. Visible para todos los miembros de la ganadería. |
 | 2026-11-03 | **Crotal: un cambio por animal, sin plazo.** Sustituye el plazo de 60 días desde el alta (`CROTAL_PLAZO_EDICION_DIAS`, eliminada), que no encajaba con todas las especies (en equino la identificación oficial puede tardar meses). Nueva columna `crotal_cambiado` (migración `b8c9d0e1f2a3`); todos los animales existentes empiezan con su cambio disponible, incluidos los anteriores a la función de crotal provisional. El admin puede corregir siempre, con casilla de confirmación. `GanaderiaRead` incluye ahora `mi_rol` (rol del usuario actual) para que el frontend sepa si es admin. |

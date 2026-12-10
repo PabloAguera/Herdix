@@ -23,7 +23,7 @@ export function AppLayout() {
     borrarInvitacionPendiente();
     try {
       await authApi.usarInvitacion(inv);
-      toast({ title: "Te has unido a la ganadería", description: "Ya puedes ver sus animales." });
+      toast({ title: "Te has unido a la ganadería", description: "Tienes acceso de solo lectura. El administrador puede darte permiso para editar." });
     } catch (err) {
       toast({ variant: "destructive", title: "No se pudo usar la invitación", description: mensajeError(err) });
     }
@@ -39,6 +39,18 @@ export function AppLayout() {
     } else if (isAuthenticated) {
       aplicarInvitacionPendiente().then(() => fetchGanaderias());
     }
+  }, []);
+
+  // Al volver a la app, refresca las ganaderías: el admin puede haber cambiado el rol
+  // del usuario mientras la tenía abierta (la PWA puede pasar días sin recargarse)
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === "visible" && useAuthStore.getState().isAuthenticated) {
+        fetchGanaderias().catch(() => { /* sin conexión: se mantiene lo que había */ });
+      }
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
   }, []);
 
   // Cierra el menú lateral (móvil) al cambiar de página

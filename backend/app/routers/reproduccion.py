@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_ganaderia_usuario
+from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import Ganaderia, GanaderiaUsuario
 from app.models.reproduccion import Prenez
@@ -56,7 +56,7 @@ def listar_prenyeces(
 def registrar_prenez(
     ganaderia_id: int,
     body: PrenezCreate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     fecha_esperada = sumar_meses(body.fecha_cubricion, gestacion_meses(ganaderia_id, db))
@@ -75,7 +75,7 @@ def actualizar_prenez(
     ganaderia_id: int,
     prenez_id: int,
     body: PrenezUpdate,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Actualiza la fecha de cubrición (recalculando el parto esperado) y/o el padre."""
@@ -111,7 +111,7 @@ def actualizar_prenez(
 def confirmar_prenez(
     ganaderia_id: int,
     prenez_id: int,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """Marca una preñez como confirmada (el nacimiento se registra por separado)."""
@@ -130,7 +130,7 @@ def confirmar_prenez(
 def eliminar_prenez(
     ganaderia_id: int,
     prenez_id: int,
-    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+    gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     prenez = db.query(Prenez).filter_by(id=prenez_id, ganaderia_id=ganaderia_id).first()

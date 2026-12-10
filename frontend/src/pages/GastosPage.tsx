@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { gastosApi } from "@/api/gastos";
 import { useToast } from "@/hooks/use-toast";
 import { mensajeError } from "@/lib/errores";
@@ -317,12 +318,13 @@ function PestanaResumen({
 // ─── Pestaña de una categoría ─────────────────────────────────────────────────
 
 function PestanaCategoria({
-  categoria, anio, gastos, loading, onAnadir, onEditar, onEliminar,
+  categoria, anio, gastos, loading, puedeEditar, onAnadir, onEditar, onEliminar,
 }: {
   categoria: CategoriaGasto;
   anio: number;
   gastos: Gasto[];
   loading: boolean;
+  puedeEditar: boolean;
   onAnadir: () => void;
   onEditar: (g: Gasto) => void;
   onEliminar: (g: Gasto) => void;
@@ -346,7 +348,7 @@ function PestanaCategoria({
       <Card className="flex flex-col items-center justify-center gap-2 py-16 text-center text-muted-foreground">
         <cfg.icono className="h-10 w-10 opacity-30" />
         <p className="font-medium">No hay gastos de {cfg.label.toLowerCase()} en {anio}</p>
-        <Button variant="outline" size="sm" onClick={onAnadir}>Añadir el primero</Button>
+        {puedeEditar && <Button variant="outline" size="sm" onClick={onAnadir}>Añadir el primero</Button>}
       </Card>
     );
   }
@@ -399,14 +401,18 @@ function PestanaCategoria({
                 <td className="px-5 py-4 text-right font-semibold whitespace-nowrap">{eur(g.precio)}</td>
                 <td className="px-5 py-4 text-sm text-muted-foreground">{g.notas ?? "—"}</td>
                 <td className="px-3 py-4 text-right whitespace-nowrap">
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground"
-                    onClick={() => onEditar(g)} aria-label="Editar">
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                    onClick={() => onEliminar(g)} aria-label="Eliminar">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {puedeEditar && (
+                    <>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground"
+                        onClick={() => onEditar(g)} aria-label="Editar">
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={() => onEliminar(g)} aria-label="Eliminar">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -419,7 +425,8 @@ function PestanaCategoria({
         {gastos.map((g) => (
           <Card key={g.id}>
             <CardContent className="flex items-start gap-3 p-4">
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEditar(g)}>
+              <button type="button" className="min-w-0 flex-1 text-left"
+                disabled={!puedeEditar} onClick={() => onEditar(g)}>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold">{g.tipo}</span>
                   <span className="font-semibold whitespace-nowrap">{eur(g.precio)}</span>
@@ -429,10 +436,12 @@ function PestanaCategoria({
                 </p>
                 {g.notas && <p className="mt-1 text-sm text-muted-foreground">{g.notas}</p>}
               </button>
-              <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                onClick={() => onEliminar(g)} aria-label="Eliminar">
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              {puedeEditar && (
+                <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                  onClick={() => onEliminar(g)} aria-label="Eliminar">
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </CardContent>
           </Card>
         ))}
@@ -445,6 +454,7 @@ function PestanaCategoria({
 
 export function GastosPage() {
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [pestana, setPestana] = useState<Pestana>("resumen");
   const [anio, setAnio] = useState(ANIO_ACTUAL);
   const [resumen, setResumen] = useState<ResumenAnioGastos[]>([]);
@@ -515,10 +525,12 @@ export function GastosPage() {
               </SelectContent>
             </Select>
           )}
-          <Button onClick={() => setModal({ abierto: true, gasto: null })}>
-            <Plus className="mr-2 h-4 w-4" />
-            Añadir gasto
-          </Button>
+          {puedeEditar && (
+            <Button onClick={() => setModal({ abierto: true, gasto: null })}>
+              <Plus className="mr-2 h-4 w-4" />
+              Añadir gasto
+            </Button>
+          )}
         </div>
       </div>
 
@@ -547,6 +559,7 @@ export function GastosPage() {
           anio={anio}
           gastos={gastos}
           loading={loading}
+          puedeEditar={puedeEditar}
           onAnadir={() => setModal({ abierto: true, gasto: null })}
           onEditar={(g) => setModal({ abierto: true, gasto: g })}
           onEliminar={setEliminando}

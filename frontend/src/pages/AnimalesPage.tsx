@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Plus, Search, Trash2, Pencil, AlertTriangle } from "lucide-react";
 import { PREFIJO_CROTAL_PROVISIONAL } from "@/lib/crotal";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import { normalizarRaza } from "@/lib/utils";
@@ -371,6 +372,7 @@ function ModalAltaAnimal({
 export function AnimalesPage() {
   const navigate = useNavigate();
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [animales, setAnimales] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [busqueda, setBusqueda] = useState("");
@@ -441,10 +443,12 @@ export function AnimalesPage() {
             {animales.length} animales en censo
           </p>
         </div>
-        <Button onClick={() => setModalAbierto(true)}>
-          <Plus className="h-4 w-4" />
-          Añadir animal
-        </Button>
+        {puedeEditar && (
+          <Button onClick={() => setModalAbierto(true)}>
+            <Plus className="h-4 w-4" />
+            Añadir animal
+          </Button>
+        )}
       </div>
 
       {/* Aviso de crotales provisionales */}
@@ -507,7 +511,7 @@ export function AnimalesPage() {
       ) : filtrados.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
           <p className="font-medium">No hay animales{busqueda ? " con ese filtro" : " en el censo"}</p>
-          {!busqueda && (
+          {!busqueda && puedeEditar && (
             <Button variant="outline" size="sm" onClick={() => setModalAbierto(true)}>
               Añadir el primero
             </Button>
@@ -559,16 +563,18 @@ export function AnimalesPage() {
                   <td className="px-5 py-4 text-base text-foreground capitalize">{animal.sexo}</td>
                   <td className="px-5 py-4 text-base text-foreground capitalize">{animal.rol}</td>
                   <td className="px-5 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={() => setEditandoAnimal(animal)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => setEliminandoCrotal(animal.crotal)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    {puedeEditar && (
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          onClick={() => setEditandoAnimal(animal)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => setEliminandoCrotal(animal.crotal)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

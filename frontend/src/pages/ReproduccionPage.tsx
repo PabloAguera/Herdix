@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Heart, Loader2, Plus, Trash2, CheckCircle2, Pencil } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import { normalizarRaza } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
@@ -618,6 +619,7 @@ function ModalConfirmarParto({
 export function ReproduccionPage() {
   const navigate = useNavigate();
   const { ganaderiaActual } = useGanaderiaStore();
+  const { puedeEditar } = usePermisos();
   const [prenyeces, setPrenyeces] = useState<Prenez[]>([]);
   const [animales, setAnimales] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
@@ -696,10 +698,12 @@ export function ReproduccionPage() {
             {prenyeces.length} {prenyeces.length === 1 ? "preñez activa" : "preñeces activas"}
           </p>
         </div>
-        <Button onClick={() => setModalPrenez(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Registrar preñez
-        </Button>
+        {puedeEditar && (
+          <Button onClick={() => setModalPrenez(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Registrar preñez
+          </Button>
+        )}
       </div>
 
       {/* Tarjetas de estado */}
@@ -741,9 +745,11 @@ export function ReproduccionPage() {
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
           <Heart className="h-10 w-10 opacity-30" />
           <p className="font-medium">No hay preñeces registradas</p>
-          <Button variant="outline" size="sm" onClick={() => setModalPrenez(true)}>
-            Registrar la primera
-          </Button>
+          {puedeEditar && (
+            <Button variant="outline" size="sm" onClick={() => setModalPrenez(true)}>
+              Registrar la primera
+            </Button>
+          )}
         </Card>
       ) : (
         <div className="rounded-lg border overflow-x-auto">
@@ -782,21 +788,23 @@ export function ReproduccionPage() {
                     </td>
                     <td className="px-5 py-4 text-base text-foreground">{p.notas ?? "—"}</td>
                     <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5"
-                          onClick={() => setConfirmando(p)}>
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Confirmar parto
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={() => setEditando(p)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={() => setEliminandoId(p.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                      {puedeEditar && (
+                        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5"
+                            onClick={() => setConfirmando(p)}>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Confirmar parto
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            onClick={() => setEditando(p)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={() => setEliminandoId(p.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

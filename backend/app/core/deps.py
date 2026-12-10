@@ -59,6 +59,21 @@ def get_ganaderia_usuario(
     return gu
 
 
+def require_editor(
+    gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
+) -> GanaderiaUsuario:
+    """
+    Verifica que el usuario puede registrar y modificar datos (admin o colaborador).
+    Todo endpoint que escriba datos de la ganadería debe usarla.
+    """
+    if gu.rol not in (RolUsuario.admin, RolUsuario.colaborador):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu acceso a esta ganadería es de solo lectura",
+        )
+    return gu
+
+
 def require_admin(
     gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
 ) -> GanaderiaUsuario:

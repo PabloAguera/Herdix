@@ -27,7 +27,7 @@ export interface Ganaderia {
   mi_rol?: RolUsuario | null;
 }
 
-export type RolUsuario = "admin" | "colaborador";
+export type RolUsuario = "admin" | "colaborador" | "lector";
 export type EstadoInvitacion = "activa" | "revocada";
 
 export interface Invitacion {
