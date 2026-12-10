@@ -31,6 +31,9 @@ def registrar_compra(
     gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
+    if body.ganaderia_id != ganaderia_id:
+        raise HTTPException(status_code=400, detail="ganaderia_id no coincide con la URL")
+
     compra = CompraAnio(**body.model_dump())
     db.add(compra)
     db.commit()

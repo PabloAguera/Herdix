@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_ganaderia_usuario, require_editor
 from app.db.database import get_db
 from app.models.ganaderia import Ganaderia, GanaderiaUsuario
+from app.models.animal import Animal
 from app.models.reproduccion import Prenez
 from app.schemas.reproduccion import PrenezCreate, PrenezRead, PrenezUpdate
 
@@ -59,6 +60,21 @@ def registrar_prenez(
     gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
+    """Registra una preñez. Cada madre solo puede tener una activa a la vez."""
+    if body.ganaderia_id != ganaderia_id:
+        raise HTTPException(status_code=400, detail="ganaderia_id no coincide con la URL")
+
+    ya_registrada = db.query(Prenez).filter_by(
+        ganaderia_id=ganaderia_id, crotal_madre=body.crotal_madre, confirmado=False
+    ).first()
+    if ya_registrada:
+        madre = db.query(Animal).filter_by(ganaderia_id=ganaderia_id, crotal=body.crotal_madre).first()
+        nombre = (madre.nombre if madre else None) or body.crotal_madre
+        raise HTTPException(
+            status_code=409,
+            detail=f"{nombre} ya tiene una preñez registrada. Confirma el parto o elimínala antes de registrar otra.",
+        )
+
     fecha_esperada = sumar_meses(body.fecha_cubricion, gestacion_meses(ganaderia_id, db))
     prenez = Prenez(
         **body.model_dump(),

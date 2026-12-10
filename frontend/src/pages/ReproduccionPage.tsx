@@ -81,9 +81,11 @@ const FORM_PRENEZ_INICIAL: FormPrenez = {
 };
 
 function ModalRegistrarPrenez({
-  open, ganaderiaId, animales, gestacionMeses, tipoGanaderia, onClose, onRegistrada,
+  open, ganaderiaId, animales, yaRegistradas, gestacionMeses, tipoGanaderia, onClose, onRegistrada,
 }: {
   open: boolean; ganaderiaId: number; animales: Animal[];
+  /** Crotales de las madres con una preñez activa: no se pueden volver a elegir */
+  yaRegistradas: Set<string>;
   gestacionMeses: number; tipoGanaderia: TipoGanaderia;
   onClose: () => void; onRegistrada: (p: Prenez) => void;
 }) {
@@ -97,8 +99,10 @@ function ModalRegistrarPrenez({
 
   useEffect(() => { if (open) { setForm(FORM_PRENEZ_INICIAL); setError(""); } }, [open]);
 
+  // Las que ya tienen una preñez activa van al final y no se pueden elegir
   const madres = [...animales.filter((a) => a.rol === "madre")]
-    .sort((a, b) => (a.nombre ?? "").localeCompare(b.nombre ?? "") || a.crotal.localeCompare(b.crotal));
+    .sort((a, b) => Number(yaRegistradas.has(a.crotal)) - Number(yaRegistradas.has(b.crotal))
+      || (a.nombre ?? "").localeCompare(b.nombre ?? "") || a.crotal.localeCompare(b.crotal));
   const padresGanaderia = [...animales.filter((a) => a.rol === "padre")]
     .sort((a, b) => (a.nombre ?? "").localeCompare(b.nombre ?? ""));
 
@@ -153,7 +157,14 @@ function ModalRegistrarPrenez({
               <SelectContent>
                 {madres.length === 0
                   ? <SelectItem value="__empty__" disabled>No hay animales con rol "madre" en el censo</SelectItem>
-                  : madres.map((a) => <SelectItem key={a.crotal} value={a.crotal}>{animalLabel(a)}</SelectItem>)
+                  : madres.map((a) => {
+                      const registrada = yaRegistradas.has(a.crotal);
+                      return (
+                        <SelectItem key={a.crotal} value={a.crotal} disabled={registrada}>
+                          {animalLabel(a)}{registrada && " · ya registrada"}
+                        </SelectItem>
+                      );
+                    })
                 }
               </SelectContent>
             </Select>
@@ -830,6 +841,7 @@ export function ReproduccionPage() {
         open={modalPrenez}
         ganaderiaId={ganaderiaActual.id}
         animales={animales}
+        yaRegistradas={new Set(prenyeces.map((p) => p.crotal_madre))}
         gestacionMeses={gestacionMeses}
         tipoGanaderia={tipoGanaderia}
         onClose={() => setModalPrenez(false)}

@@ -80,6 +80,7 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 
 ### Reproducción (preñeces)
 - Registro de preñeces activas con fecha de cubrición, padre y notas
+- **Una sola preñez activa por madre**: las que ya tienen una aparecen como "ya registrada" y no se pueden elegir hasta confirmar el parto o eliminarla
 - Fecha esperada de parto calculada automáticamente (bovino: 9 meses, equino: 11 meses)
 - Visualización de días restantes para el parto
 - Confirmación del parto para archivar la preñez
@@ -366,6 +367,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-10 | **Una sola preñez activa por madre.** El backend responde 409 si la madre ya tiene una preñez sin confirmar, y en el formulario aparece al final de la lista como "ya registrada", sin poder elegirse. Corregido además un fallo de permisos: al registrar preñeces y compras no se comprobaba que el `ganaderia_id` del cuerpo fuera el de la URL, así que un usuario podía escribir en una ganadería ajena llamando directamente a la API. Tests nuevos: `test_reproduccion.py`. |
 | 2026-12-10 | **Ordenación del censo.** Selector en la página Animales: edad de mayor a menor (por defecto), de menor a mayor, o sexo (machos primero, de mayor a menor edad). Antes no había un orden definido. Se ordena en el navegador y se combina con el buscador y los filtros. |
 | 2026-12-10 | **Observaciones en cada animal.** Texto libre (máx. 2000 caracteres) en la ficha del animal, editable por admin y colaboradores. Nueva columna `observaciones` en `animales` y `animales_historial` (migración `e1f2a3b4c5d6`): al salir del censo se copia al historial, aparte de las notas de la salida. Se guarda con el `PATCH` de animales y la herramienta `detalle_animal` del asistente la incluye. Tests nuevos: `test_observaciones.py`. |
 | 2026-12-10 | **Borrar un registro y su animal a la vez.** Al eliminar un nacimiento o una compra (en Nacimientos, Compras e Historial → Entradas) se puede marcar "Eliminar también el animal del censo", sin marcar por defecto; solo aparece si el animal sigue en el censo. Nuevo parámetro `?eliminar_animal=true` en los dos `DELETE` y componente `DialogEliminarRegistro`. El buscador de la barra superior recarga el censo al entrar en él (antes solo al cambiar de ganadería, y no veía las altas y bajas recientes). Tests nuevos: `test_eliminar_con_animal.py`. |
