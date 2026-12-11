@@ -35,7 +35,8 @@ def _precios(client, db, g):
     base, headers, _, gid = g
     api = [float(v["precio"]) for v in client.get(f"{base}/ventas/", params={"anio": 2026}, headers=headers).json()]
     db.expire_all()
-    assert _listar_ventas(db, gid, {"anio": 2026})["total"] == len(api)
+    ventas = _listar_ventas(db, gid, {"anio": 2026})["ventas"]
+    assert len([v for v in ventas if v["precio_eur"] is not None]) == len(api)
     return api
 
 

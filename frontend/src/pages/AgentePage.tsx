@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { mensajeError } from "@/lib/errores";
 import { useAgenteStore, type Mensaje, type Conversacion } from "@/stores/agenteStore";
 import { agenteApi } from "@/api/agente";
 import type { MensajeHistorial } from "@/api/agente";
@@ -220,15 +221,8 @@ export function AgentePage() {
         { role: "assistant", content: resp.respuesta },
       ]);
     } catch (e: unknown) {
-      const axiosError = e as { response?: { data?: { detail?: string } } };
-      const detail = axiosError?.response?.data?.detail;
-      if (detail?.includes("API key") || detail?.includes("503")) {
-        setError(
-          "El asistente no está disponible: falta la clave ANTHROPIC_API_KEY en el servidor."
-        );
-      } else {
-        setError("Error al contactar con el asistente. Inténtalo de nuevo.");
-      }
+      // El servidor explica el motivo (límite de uso, asistente no disponible…)
+      setError(mensajeError(e, "Error al contactar con el asistente. Inténtalo de nuevo."));
     } finally {
       setCargando(false);
     }
@@ -389,6 +383,7 @@ export function AgentePage() {
               {escuchando ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
             <textarea
+              maxLength={2000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}

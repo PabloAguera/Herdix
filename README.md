@@ -135,20 +135,22 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 ### Asistente IA
 - Chat en lenguaje natural para consultar datos de la ganadería
 - Basado en Groq (plan gratuito con cuota diaria por cuenta; si se agota, el asistente lo avisa con un mensaje claro en vez de fallar)
-- El agente dispone de **11 herramientas** para consultar la base de datos en tiempo real:
-  - `estadisticas_ganaderia` — Resumen estadístico del censo
-  - `listar_animales` — Filtros por sexo, rol, raza o nombre
+- El agente dispone de **12 herramientas** para consultar la base de datos en tiempo real; entre todas cubren los datos de todas las páginas:
+  - `estadisticas_ganaderia` — Resumen como el de inicio: censo, crotales pendientes, nacimientos, ventas y salidas del año, preñeces, partos próximos e ingresos y gastos del año
+  - `listar_animales` — Censo con edad, madre, padre y observaciones; filtros por sexo, rol, raza, nombre, año de nacimiento, observaciones o crotal provisional
   - `detalle_animal` — Ficha completa de un animal por crotal
   - `listar_nacimientos` — Nacimientos con filtros por año, sexo o madre
   - `hijos_de_animal` — Crías de un animal con datos de venta si aplica
-  - `listar_salidas` — Historial de salidas por año o motivo
-  - `listar_compras` — Compras por año
-  - `listar_ventas` — Ventas con comprador, precio y destino
-  - `listar_prenyeces` — Preñeces activas con días para el parto
+  - `listar_salidas` — Salidas por año, motivo, rol o sexo, con recuentos por motivo, rol y sexo
+  - `listar_compras` — Compras por año o vendedor, con rol y sexo del animal y si sigue en el censo
+  - `balance_economico` — Ingresos por ventas, indemnizaciones, compras, gastos y balance por año
+  - `listar_ventas` — Ventas con rol, sexo, raza, comprador, precio y destino, con recuentos por rol y sexo (p. ej. "¿cuántas madres vendí este año?")
+  - `listar_prenyeces` — Preñeces activas con días para el parto (y, si se pide, los partos ya confirmados)
   - `listar_vacunaciones` — Vacunas y tratamientos por año, animal o vacuna (p. ej. "¿cuándo vacuné a Mora?")
   - `resumen_gastos` — Gastos por año, categoría, tipo o vendedor (p. ej. "¿cuánto gasté en pienso este año?")
 - Responde en español usando nombres de animales como identificador principal
 - Historial de conversaciones persistente por ganadería (localStorage)
+- **Límites de uso** para que nadie lo use para otros fines y dispare el gasto: 10 preguntas por minuto y 100 al día por persona, 1.500 al día entre todos, mensajes de hasta 2.000 caracteres y solo los últimos 20 mensajes del historial. Solo responde sobre la ganadería. Se ajustan con `AGENTE_PREGUNTAS_USUARIO_MINUTO`, `AGENTE_PREGUNTAS_USUARIO_DIA` y `AGENTE_PREGUNTAS_TOTAL_DIA` (con 0 se apaga el asistente). Los contadores están en memoria: se reinician si el backend se reinicia
 - **Dictado por voz**: se puede preguntar hablando en vez de escribir (reconocimiento de voz nativo del navegador, sin backend ni claves adicionales; funciona en Chrome/Edge y navegadores basados en Chromium, incluido Android)
 
 ---
@@ -353,6 +355,7 @@ Quien se une con una invitación entra siempre como **solo lectura**. El rol se 
 - Registro abierto, pero solo se puede entrar tras verificar el email
 - Las contraseñas se almacenan con bcrypt; los tokens de los enlaces por correo, como hash SHA-256
 - Límite de intentos en login, registro y recuperación de contraseña
+- Límites de uso del asistente IA por persona y en total, para acotar el gasto
 - Cambiar o restablecer la contraseña invalida todas las sesiones abiertas
 - Todos los endpoints verifican que el usuario pertenece a la ganadería que consulta
 - PostgreSQL no debe exponerse al exterior (sin mapeo de puerto `5432` en producción)
@@ -378,6 +381,9 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Límites del asistente IA.** 10 preguntas por minuto y 100 al día por persona y 1.500 al día en total (configurables por variable de entorno; con 0 se apaga). Mensajes de hasta 2.000 caracteres; del historial solo se envían los 20 últimos mensajes, recortados a 4.000 caracteres, y solo con los roles `user` y `assistant` (antes se podía colar uno `system`). El prompt limita las respuestas a la ganadería. La página del asistente muestra el motivo real del error (antes decía que faltaba `ANTHROPIC_API_KEY`). Corregido además un fallo del límite de intentos si se configuraba a 0. Tests nuevos: `test_agente_limites.py`. |
+| 2026-12-11 | **El asistente ve todas las páginas.** `estadisticas_ganaderia` devuelve lo mismo que el inicio (año en curso, partos próximos, economía). `listar_animales` añade edad, madre, padre, observaciones, recuentos y filtros por nombre, año de nacimiento, observaciones y crotal provisional. `listar_compras` incluye rol, sexo y raza del animal aunque ya haya salido. `listar_prenyeces` puede incluir los partos confirmados. `listar_nacimientos` devuelve recuentos por sexo, madre y padre; `resumen_gastos` lista hasta 100 gastos; `listar_vacunaciones` indica los animales a los que les falta una vacuna. Nueva herramienta `balance_economico`. Tests nuevos: `test_agente_completo.py` (incluye una prueba que ejecuta todas las herramientas). |
+| 2026-12-11 | **Asistente: ventas por rol y sexo.** `listar_ventas` no devolvía el rol ni el sexo de los animales vendidos (no podía responder "¿cuántas madres vendí?") y solo veía las ventas con precio. Ahora sale del historial como la página Ventas, devuelve rol, sexo, raza, edad al venderse, comprador, precio y destino, admite filtros de rol, sexo y destino, e incluye recuentos (`por_rol`, `por_sexo`, `por_destino`) y el importe total. `listar_salidas` gana filtros de rol y sexo y recuentos; la lista de motivos de su descripción era incorrecta (`muerte_natural`, `otro`) y hacía fallar la consulta. Los filtros toleran mayúsculas, acentos y guiones bajos, y un error en una herramienta ya no tumba la conversación. El prompt explica el vocabulario ganadero (madre, recría, "vacas"). Tests nuevos: `test_agente_ventas.py`. |
 | 2026-12-11 | **Menú lateral en el móvil.** En pantallas medianas y grandes (móvil en horizontal, tablet, ordenador) el menú se puede plegar para dejar solo los iconos; la preferencia se guarda en el navegador y la primera vez sale plegado si la pantalla es muy baja. Ajustes pasa a ser la última entrada de la lista (antes estaba al fondo del panel y en el móvil en vertical quedaba fuera de la pantalla), el panel usa la altura visible real (`h-dvh`) y es más compacto en el móvil. |
 | 2026-12-11 | **Paginación.** Las tablas de Animales, Nacimientos, Reproducción, Ventas, Compras, Gastos y Vacunación muestran 25 filas por página (componente `Paginacion`, constante `FILAS_POR_PAGINA`). Los controles solo aparecen si hay más de 25 filas; se vuelve a la primera página al cambiar de año, filtro, búsqueda u orden. Los totales, el buscador y los filtros siguen trabajando sobre la lista completa. |
 | 2026-12-11 | **Nueva página Vacunación.** Tabla `vacunaciones` (migración `f2a3b4c5d6e7`) con animal, vacuna / tratamiento y fecha. Endpoints `/ganaderias/{id}/vacunaciones` (listar por año, registrar para uno o varios animales en una sola transacción, borrar) y `/vacunaciones/sugerencias`. La vacuna se guarda con la misma escritura que la primera vez que se usó, para que agrupe bien. El cambio de crotal actualiza también sus vacunaciones. Nueva herramienta del asistente `listar_vacunaciones`. Tests nuevos: `test_vacunaciones.py`. |

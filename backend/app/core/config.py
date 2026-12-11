@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     # Groq API
     GROQ_API_KEY: str = ""
 
+    # Límites del asistente IA, para que nadie lo use para otros fines y dispare el gasto.
+    # Altos a propósito: un uso normal no debería tocarlos nunca.
+    AGENTE_PREGUNTAS_USUARIO_MINUTO: int = 10
+    AGENTE_PREGUNTAS_USUARIO_DIA: int = 100
+    AGENTE_PREGUNTAS_TOTAL_DIA: int = 1500  # entre todos los usuarios de la app
+
     # URL pública del frontend: se usa para construir los enlaces de los correos
     # (verificar email, restablecer contraseña).
     FRONTEND_URL: str = "http://localhost:5173"
