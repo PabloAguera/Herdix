@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from app.schemas.usuario import (
     RestablecerPasswordRequest,
     TokenRequest,
     TokenResponse,
+    RegistroResponse,
     UsuarioCreate,
     UsuarioRead,
 )
@@ -38,6 +39,16 @@ MENSAJE_GENERICO_EMAIL = (
     "Si existe una cuenta con ese email, te hemos enviado un correo. "
     "Revisa también la carpeta de spam."
 )
+
+# Cuando el proveedor de correo rechaza el envío (p. ej. Brevo bloquea la IP del servidor)
+ERROR_ENVIO_CORREO = (
+    "No hemos podido enviarte el correo ahora mismo. Inténtalo de nuevo en unos minutos "
+    "y, si sigue fallando, avisa a quien te invitó a la app."
+)
+
+
+def _error_envio() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=ERROR_ENVIO_CORREO)
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -79,18 +90,24 @@ def _consumir_token_email(db: Session, token: str, tipo: TipoTokenUsuario) -> Us
     return registro.usuario
 
 
-def _enviar_verificacion(db: Session, usuario: Usuario, tareas: BackgroundTasks) -> None:
+def _enviar_verificacion(db: Session, usuario: Usuario) -> bool:
+    """Guarda un token nuevo y envía el correo. Devuelve si el proveedor lo ha aceptado."""
     token = _crear_token_email(
         db, usuario, TipoTokenUsuario.verificacion_email, timedelta(hours=settings.VERIFICACION_EMAIL_HORAS)
     )
-    tareas.add_task(enviar_email, *email_verificacion(usuario.email, usuario.nombre, token))
+    db.commit()  # antes de enviar: el enlace del correo tiene que funcionar ya
+    return enviar_email(*email_verificacion(usuario.email, usuario.nombre, token))
 
 
 # ─── Registro y verificación ──────────────────────────────────────────────────
 
-@router.post("/register", response_model=UsuarioRead, status_code=status.HTTP_201_CREATED)
-def register(body: UsuarioCreate, request: Request, tareas: BackgroundTasks, db: Session = Depends(get_db)):
-    """Registro abierto. La cuenta queda pendiente hasta que el usuario confirma su email."""
+@router.post("/register", response_model=RegistroResponse, status_code=status.HTTP_201_CREATED)
+def register(body: UsuarioCreate, request: Request, db: Session = Depends(get_db)):
+    """
+    Registro abierto. La cuenta queda pendiente hasta que el usuario confirma su email.
+    Si el correo no sale, la cuenta se crea igual (correo_enviado=false) y se puede
+    pedir otro con /reenviar-verificacion.
+    """
     limiter.check(f"register:ip:{ip_cliente(request)}", max_intentos=10, ventana_seg=3600)
 
     if _buscar_por_email(db, body.email):
@@ -106,10 +123,9 @@ def register(body: UsuarioCreate, request: Request, tareas: BackgroundTasks, db:
     )
     db.add(usuario)
     db.flush()
-    _enviar_verificacion(db, usuario, tareas)
-    db.commit()
+    correo_enviado = _enviar_verificacion(db, usuario)
     db.refresh(usuario)
-    return usuario
+    return RegistroResponse.model_validate(usuario).model_copy(update={"correo_enviado": correo_enviado})
 
 
 @router.post("/verificar-email", response_model=TokenResponse)
@@ -122,14 +138,13 @@ def verificar_email(body: TokenRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/reenviar-verificacion", response_model=MensajeResponse, status_code=status.HTTP_202_ACCEPTED)
-def reenviar_verificacion(body: EmailRequest, request: Request, tareas: BackgroundTasks, db: Session = Depends(get_db)):
+def reenviar_verificacion(body: EmailRequest, request: Request, db: Session = Depends(get_db)):
     limiter.check(f"correo:ip:{ip_cliente(request)}", max_intentos=10, ventana_seg=3600)
     limiter.check(f"verificacion:email:{body.email.lower()}", max_intentos=3, ventana_seg=900)
 
     usuario = _buscar_por_email(db, body.email)
-    if usuario and not usuario.email_verificado:
-        _enviar_verificacion(db, usuario, tareas)
-        db.commit()
+    if usuario and not usuario.email_verificado and not _enviar_verificacion(db, usuario):
+        raise _error_envio()
     return MensajeResponse(message=MENSAJE_GENERICO_EMAIL)
 
 
@@ -169,7 +184,7 @@ def me(current_user: Usuario = Depends(get_current_user)):
 # ─── Contraseñas ──────────────────────────────────────────────────────────────
 
 @router.post("/olvide-password", response_model=MensajeResponse, status_code=status.HTTP_202_ACCEPTED)
-def olvide_password(body: EmailRequest, request: Request, tareas: BackgroundTasks, db: Session = Depends(get_db)):
+def olvide_password(body: EmailRequest, request: Request, db: Session = Depends(get_db)):
     """Envía un enlace para restablecer la contraseña (si la cuenta existe)."""
     limiter.check(f"correo:ip:{ip_cliente(request)}", max_intentos=10, ventana_seg=3600)
     limiter.check(f"reset:email:{body.email.lower()}", max_intentos=3, ventana_seg=900)
@@ -180,7 +195,8 @@ def olvide_password(body: EmailRequest, request: Request, tareas: BackgroundTask
             db, usuario, TipoTokenUsuario.reset_password, timedelta(minutes=settings.RESET_PASSWORD_MINUTOS)
         )
         db.commit()
-        tareas.add_task(enviar_email, *email_reset_password(usuario.email, usuario.nombre, token))
+        if not enviar_email(*email_reset_password(usuario.email, usuario.nombre, token)):
+            raise _error_envio()
     return MensajeResponse(message=MENSAJE_GENERICO_EMAIL)
 
 

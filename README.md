@@ -296,6 +296,8 @@ Se usa la API HTTP de Brevo y no SMTP porque el plan gratuito de Render bloquea 
 3. **SMTP & API → API Keys → Generate a new API key**.
 4. En Render: `BREVO_API_KEY` = la clave, `EMAIL_REMITENTE` = el email verificado.
 
+**Si Brevo bloquea la IP del servidor.** Pasados 30 días sin ver IP nuevas, Brevo activa el bloqueo de IP desconocidas y rechaza los envíos con `401 unrecognised IP address` aunque la clave sea válida. Para evitarlo, autorizar en Brevo (**Settings → Security → Authorized IPs**) todas las IP de salida de Render (servicio → **Connect → Outbound**). El log de Render lo indica con el mensaje `Brevo está bloqueando la IP de este servidor`.
+
 Brevo caduca las claves tras **90 días sin uso**. Para evitarlo, el backend hace una llamada de comprobación a Brevo al arrancar y después **una vez al día**, así que la clave se mantiene activa aunque nadie se registre ni recupere la contraseña. En los logs de Render aparece al arrancar `Clave de Brevo válida` o, si algo falla, `La clave de Brevo no es válida o ha caducado` con instrucciones.
 
 Con un remitente `@gmail.com` algunos correos pueden acabar en spam. Si en el futuro se compra un dominio propio, verificarlo en Brevo (registros DKIM/DMARC) y usar un remitente tipo `no-responder@tudominio.es` lo soluciona.
@@ -367,6 +369,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Aviso en pantalla si el correo no sale.** Los correos se envían durante la petición en vez de en segundo plano, para saber si Brevo los acepta. Si falla el de verificación, la cuenta se crea igual y la pantalla lo dice (`correo_enviado: false` en la respuesta de `/auth/register`) con un botón para reenviarlo; `/auth/reenviar-verificacion` y `/auth/olvide-password` responden 503 con un mensaje claro (con un email desconocido siguen respondiendo lo mismo que siempre). El log de Render distingue el bloqueo de IP de Brevo de una clave caducada. Tests nuevos: `test_correo_fallido.py`. |
 | 2026-12-10 | **Una sola preñez activa por madre.** El backend responde 409 si la madre ya tiene una preñez sin confirmar, y en el formulario aparece al final de la lista como "ya registrada", sin poder elegirse. Corregido además un fallo de permisos: al registrar preñeces y compras no se comprobaba que el `ganaderia_id` del cuerpo fuera el de la URL, así que un usuario podía escribir en una ganadería ajena llamando directamente a la API. Tests nuevos: `test_reproduccion.py`. |
 | 2026-12-10 | **Ordenación del censo.** Selector en la página Animales: edad de mayor a menor (por defecto), de menor a mayor, o sexo (machos primero, de mayor a menor edad). Antes no había un orden definido. Se ordena en el navegador y se combina con el buscador y los filtros. |
 | 2026-12-10 | **Observaciones en cada animal.** Texto libre (máx. 2000 caracteres) en la ficha del animal, editable por admin y colaboradores. Nueva columna `observaciones` en `animales` y `animales_historial` (migración `e1f2a3b4c5d6`): al salir del censo se copia al historial, aparte de las notas de la salida. Se guarda con el `PATCH` de animales y la herramienta `detalle_animal` del asistente la incluye. Tests nuevos: `test_observaciones.py`. |

@@ -41,6 +41,11 @@ class UsuarioRead(UsuarioBase):
     model_config = {"from_attributes": True}
 
 
+class RegistroResponse(UsuarioRead):
+    # False si el proveedor de correo rechazó el envío: la cuenta existe, pero hay que reenviarlo
+    correo_enviado: bool = True
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

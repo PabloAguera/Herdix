@@ -32,12 +32,26 @@ class CorreoEnviado:
 BANDEJA_DESARROLLO: list[CorreoEnviado] = []
 
 
-def enviar_email(destinatario: str, asunto: str, texto: str, html_body: str) -> None:
-    """Envía un correo. Pensado para ejecutarse como BackgroundTask: nunca lanza excepciones."""
+def _es_bloqueo_ip(resp: httpx.Response) -> bool:
+    """Brevo bloquea las IP desconocidas a los 30 días de no ver ninguna nueva (401 'unrecognised IP')."""
+    return resp.status_code == 401 and "ip" in resp.text.lower()
+
+
+AVISO_BLOQUEO_IP = (
+    "Brevo está bloqueando la IP de este servidor. Autoriza las IP de salida de Render "
+    "(servicio → Connect → Outbound) en Brevo → Settings → Security → Authorized IPs."
+)
+
+
+def enviar_email(destinatario: str, asunto: str, texto: str, html_body: str) -> bool:
+    """
+    Envía un correo y devuelve si Brevo lo ha aceptado. Nunca lanza excepciones:
+    quien llama decide qué decirle al usuario si falla.
+    """
     if not settings.BREVO_API_KEY:
         BANDEJA_DESARROLLO.append(CorreoEnviado(destinatario, asunto, texto))
         logger.warning("[EMAIL no enviado — sin BREVO_API_KEY] Para: %s | %s\n%s", destinatario, asunto, texto)
-        return
+        return True
 
     try:
         resp = httpx.post(
@@ -54,8 +68,13 @@ def enviar_email(destinatario: str, asunto: str, texto: str, html_body: str) -> 
         )
         if resp.status_code >= 400:
             logger.error("Error enviando email a %s: %s %s", destinatario, resp.status_code, resp.text)
+            if _es_bloqueo_ip(resp):
+                logger.error(AVISO_BLOQUEO_IP)
+            return False
+        return True
     except httpx.HTTPError as exc:
         logger.error("Error de red enviando email a %s: %s", destinatario, exc)
+        return False
 
 
 def comprobar_clave_brevo() -> bool | None:
@@ -85,6 +104,9 @@ def comprobar_clave_brevo() -> bool | None:
     if resp.status_code == 200:
         logger.info("Clave de Brevo válida: el envío de correos está operativo.")
         return True
+    if _es_bloqueo_ip(resp):
+        logger.error("Los usuarios NO recibirán correos. %s (HTTP 401: %s)", AVISO_BLOQUEO_IP, resp.text[:200])
+        return False
     logger.error(
         "La clave de Brevo no es válida o ha caducado (HTTP %s: %s). "
         "Los usuarios NO recibirán correos de verificación ni de recuperación de contraseña. "
