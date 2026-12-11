@@ -122,11 +122,13 @@ export interface AnimalSalidaRequest {
   notas?: string;
 }
 
-/** Venta de uno o varios animales del censo con los mismos datos (precio por animal). */
+/** Baja de uno o varios animales del censo con los mismos datos (precio por animal). */
 export interface VentaLoteRequest {
   crotales: string[];
+  motivo_salida?: MotivoSalida;
   fecha_venta: string;
-  precio: string;
+  /** Precio de venta o indemnización; opcional salvo en ventas */
+  precio?: string;
   comprador?: string;
   destino: DestinoVenta;
   notas?: string;

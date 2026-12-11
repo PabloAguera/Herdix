@@ -69,10 +69,10 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 - **Observaciones**: nota libre por animal (vacunas, tratamientos…) que se ve y se edita en su ficha. Se conserva en el historial cuando el animal sale, y el asistente la lee al consultar un animal
 
 ### Salidas del censo
-- Al registrar la salida de un animal (venta, muerte natural, sacrificio, depredador, cesión), el animal pasa al historial de salidas, que se consulta en la página Ventas
+- Al registrar la salida de un animal (venta, muerte natural, sacrificio, depredador, cesión), el animal pasa al historial de salidas, que se consulta en la página Bajas
 - El historial conserva todos los datos del animal más fecha de salida y motivo
 - Si la salida es por venta con precio, se crea automáticamente un registro en ventas
-- **Deshacer una salida**: al eliminar una venta o una baja desde Ventas, el animal vuelve al censo activo con sus datos y la venta deja de contar en los totales
+- **Deshacer una salida**: al eliminar una venta o una baja desde la página Bajas, el animal vuelve al censo activo con sus datos y la venta deja de contar en los totales
 
 ### Nacimientos
 - Registro de nacimientos con fecha, sexo de la cría, madre y padre
@@ -87,9 +87,10 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 - Confirmación del parto para archivar la preñez
 - Alertas en el dashboard para partos esperados en menos de 10 días
 
-### Ventas
-- Registro de ventas con fecha, comprador, precio y destino (**carne** o **vida**)
-- **Venta de varios animales a la vez**: en "Registrar venta" se pueden elegir uno o varios animales del censo (con buscador), con fecha, precio por animal, comprador y destino comunes. Cada animal queda como una venta individual y es todo o nada: si uno falla, no se registra ninguno
+### Bajas (ventas y otras salidas)
+- Página **Bajas** (antes "Ventas"): reúne las ventas y el resto de salidas del censo (muerte natural, depredador, sacrificio, cesión)
+- "Registrar baja" con selector de motivo. En una venta se indican fecha, comprador, precio y destino (**carne** o **vida**); en el resto de motivos, fecha e indemnización opcional
+- **Varios animales a la vez**: se pueden elegir uno o varios animales del censo (con buscador), con los mismos datos y precio por animal. Cada animal queda como una baja individual y es todo o nada: si uno falla, no se registra ninguno
 - Listado de salidas filtrable por año y por motivo (venta, muerte natural, depredador, sacrificio, cesión)
 - Se crea automáticamente al registrar una salida por venta con precio
 
@@ -381,6 +382,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **"Ventas" pasa a llamarse "Bajas".** Nuevo nombre en el menú, el título, la ruta (`/bajas`; `/ventas` redirige), el acceso rápido y la tarjeta del inicio, que ahora cuenta todas las bajas del año con el desglose "N ventas · M por otros motivos". El botón "Registrar baja" tiene selector de motivo: con venta pide precio, comprador y destino; con el resto, indemnización opcional. `POST /animales/ventas-lote` acepta `motivo_salida` y `precio` opcional. La página se renombra a `BajasPage.tsx`. |
 | 2026-12-11 | **Confirmación al quitar un miembro.** En Ajustes → Miembros, el botón de eliminar abre un diálogo con el nombre, el correo y el rol antes de quitar a nadie de la ganadería (antes se eliminaba al momento). Si falla, ahora se muestra el error. |
 | 2026-12-11 | **Límites del asistente IA.** 10 preguntas por minuto y 100 al día por persona y 1.500 al día en total (configurables por variable de entorno; con 0 se apaga). Mensajes de hasta 2.000 caracteres; del historial solo se envían los 20 últimos mensajes, recortados a 4.000 caracteres, y solo con los roles `user` y `assistant` (antes se podía colar uno `system`). El prompt limita las respuestas a la ganadería. La página del asistente muestra el motivo real del error (antes decía que faltaba `ANTHROPIC_API_KEY`). Corregido además un fallo del límite de intentos si se configuraba a 0. Tests nuevos: `test_agente_limites.py`. |
 | 2026-12-11 | **El asistente ve todas las páginas.** `estadisticas_ganaderia` devuelve lo mismo que el inicio (año en curso, partos próximos, economía). `listar_animales` añade edad, madre, padre, observaciones, recuentos y filtros por nombre, año de nacimiento, observaciones y crotal provisional. `listar_compras` incluye rol, sexo y raza del animal aunque ya haya salido. `listar_prenyeces` puede incluir los partos confirmados. `listar_nacimientos` devuelve recuentos por sexo, madre y padre; `resumen_gastos` lista hasta 100 gastos; `listar_vacunaciones` indica los animales a los que les falta una vacuna. Nueva herramienta `balance_economico`. Tests nuevos: `test_agente_completo.py` (incluye una prueba que ejecuta todas las herramientas). |

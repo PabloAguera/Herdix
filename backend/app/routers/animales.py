@@ -258,9 +258,9 @@ def vender_lote(
     db: Session = Depends(get_db),
 ):
     """
-    Vende uno o varios animales con la misma fecha, precio por animal, comprador y destino.
-    Cada animal queda como una venta individual. Es todo o nada: si alguno no se puede
-    vender, no se registra ninguno.
+    Da de baja uno o varios animales con el mismo motivo (venta, muerte…), fecha y precio por
+    animal (y comprador y destino si es una venta). Cada animal queda como una baja individual.
+    Es todo o nada: si alguno no se puede dar de baja, no se registra ninguno.
     """
     crotales = list(dict.fromkeys(body.crotales))  # sin repetidos, en el mismo orden
     encontrados = {
@@ -272,14 +272,14 @@ def vender_lote(
     if faltan:
         raise HTTPException(
             status_code=404,
-            detail=f"No se ha registrado ninguna venta. Ya no están en el censo: {', '.join(faltan)}",
+            detail=f"No se ha registrado ninguna baja. Ya no están en el censo: {', '.join(faltan)}",
         )
 
     posteriores = [a.nombre or a.crotal for a in encontrados.values() if body.fecha_venta <= a.fecha_nacimiento]
     if posteriores:
         raise HTTPException(
             status_code=400,
-            detail="No se ha registrado ninguna venta. La fecha debe ser posterior al nacimiento de: "
+            detail="No se ha registrado ninguna baja. La fecha debe ser posterior al nacimiento de: "
                    + ", ".join(posteriores),
         )
 
@@ -290,9 +290,9 @@ def vender_lote(
             AnimalSalidaRequest(
                 crotal=c,
                 fecha_salida=body.fecha_venta,
-                motivo_salida=MotivoSalida.venta,
+                motivo_salida=body.motivo_salida,
                 precio=body.precio,
-                comprador=body.comprador,
+                comprador=body.comprador if body.motivo_salida == MotivoSalida.venta else None,
                 destino=body.destino,
                 notas=body.notas,
             ),

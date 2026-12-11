@@ -85,3 +85,15 @@ def test_no_se_venden_animales_de_otra_ganaderia(client, lote):
 def test_datos_no_validos(client, lote, cambios):
     datos = {"crotales": lote[2], **cambios}
     assert _vender(client, lote, datos.pop("crotales"), **datos).status_code == 422
+
+
+def test_baja_por_otro_motivo(client, lote):
+    """El mismo formulario sirve para muertes y demás bajas, con indemnización opcional."""
+    base, headers, crotales = lote
+    resp = _vender(client, lote, crotales[:2], motivo_salida="depredador", precio=None, comprador="No aplica")
+    assert resp.status_code == 201, resp.json()
+    historial = client.get(f"{base}/animales/historial/", headers=headers).json()
+    assert {(h["motivo_salida"], h["precio"], h["comprador"]) for h in historial} == {("depredador", None, None)}
+    assert client.get(f"{base}/ventas/", headers=headers).json() == []
+    # Con indemnización
+    assert _vender(client, lote, crotales[2:], motivo_salida="muerte natural", precio="300").status_code == 201

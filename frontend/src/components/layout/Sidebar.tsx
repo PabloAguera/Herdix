@@ -15,7 +15,7 @@ const navItems = [
   { to: "/nacimientos", label: "Nacimientos", icon: Baby },
   { to: "/reproduccion", label: "Reproducción", icon: Heart },
   { to: "/vacunacion", label: "Vacunación", icon: Syringe },
-  { to: "/ventas", label: "Ventas", icon: TrendingUp },
+  { to: "/bajas", label: "Bajas", icon: TrendingUp },
   { to: "/compras", label: "Compras", icon: ShoppingCart },
   { to: "/gastos", label: "Gastos", icon: Wallet },
   { to: "/agente", label: "Asistente IA", icon: Bot },

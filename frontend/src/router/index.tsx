@@ -6,7 +6,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { AnimalesPage } from "@/pages/AnimalesPage";
 import { AnimalDetallePage } from "@/pages/AnimalDetallePage";
 import { NacimientosPage } from "@/pages/NacimientosPage";
-import { VentasPage } from "@/pages/VentasPage";
+import { BajasPage } from "@/pages/BajasPage";
 import { AjustesPage } from "@/pages/AjustesPage";
 import { ComprasPage } from "@/pages/ComprasPage";
 import { ReproduccionPage } from "@/pages/ReproduccionPage";
@@ -39,7 +39,9 @@ export const router = createBrowserRouter([
       { path: "nacimientos", element: <NacimientosPage /> },
       { path: "reproduccion", element: <ReproduccionPage /> },
       { path: "vacunacion", element: <VacunacionPage /> },
-      { path: "ventas", element: <VentasPage /> },
+      { path: "bajas", element: <BajasPage /> },
+      // Enlaces antiguos a la página Ventas
+      { path: "ventas", element: <Navigate to="/bajas" replace /> },
       { path: "compras", element: <ComprasPage /> },
       { path: "gastos", element: <GastosPage /> },
       { path: "ajustes", element: <AjustesPage /> },

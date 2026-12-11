@@ -131,11 +131,11 @@ export function DashboardPage() {
       accent: "border-t-4 border-t-pink-500",
     },
     {
-      label: `Ventas ${anioActual}`,
-      value: stats.ventasAnio.toString(),
-      sub: stats.otrasSalidasAnio === 0
+      label: `Bajas ${anioActual}`,
+      value: (stats.ventasAnio + stats.otrasSalidasAnio).toString(),
+      sub: stats.ventasAnio + stats.otrasSalidasAnio === 0
         ? "este año"
-        : `y ${stats.otrasSalidasAnio} ${stats.otrasSalidasAnio === 1 ? "baja" : "bajas"} por otros motivos`,
+        : `${stats.ventasAnio} ${stats.ventasAnio === 1 ? "venta" : "ventas"} · ${stats.otrasSalidasAnio} por otros motivos`,
       icon: TrendingUp,
       iconBg: "bg-amber-100 text-amber-700",
       accent: "border-t-4 border-t-amber-500",
@@ -168,9 +168,9 @@ export function DashboardPage() {
       border: "hover:border-pink-300",
     },
     {
-      to: "/ventas",
-      label: puedeEditar ? "Registrar venta" : "Ver ventas",
-      desc: puedeEditar ? "Anota una salida" : "Consulta las salidas",
+      to: "/bajas",
+      label: puedeEditar ? "Registrar baja" : "Ver bajas",
+      desc: puedeEditar ? "Venta, muerte u otra salida" : "Ventas, muertes y otras salidas",
       icon: TrendingUp,
       iconBg: "bg-amber-100 text-amber-700",
       border: "hover:border-amber-300",

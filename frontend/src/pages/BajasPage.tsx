@@ -21,10 +21,11 @@ import { useToast } from "@/hooks/use-toast";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
 
-// ─── Formulario de registro de venta ─────────────────────────────────────────
+// ─── Formulario de registro de baja ──────────────────────────────────────────
 
 interface FormVenta {
-  crotales: string[];        // animales del censo que se venden (uno o varios)
+  motivo: MotivoSalida;
+  crotales: string[];        // animales del censo que se dan de baja (uno o varios)
   esOtro: boolean;           // venta de un animal que no está en el censo
   // Campos extra solo cuando esOtro
   otro_crotal: string;
@@ -40,6 +41,7 @@ interface FormVenta {
 }
 
 const FORM_INICIAL: FormVenta = {
+  motivo: "venta",
   crotales: [],
   esOtro: false,
   otro_crotal: "",
@@ -53,7 +55,7 @@ const FORM_INICIAL: FormVenta = {
   notas: "",
 };
 
-function ModalRegistrarVenta({
+function ModalRegistrarBaja({
   open,
   ganaderiaId,
   animales,
@@ -75,14 +77,20 @@ function ModalRegistrarVenta({
     setForm((prev) => ({ ...prev, [k]: v }));
 
   const { esOtro } = form;
+  const esVenta = form.motivo === "venta";
   const cantidad = esOtro ? 1 : form.crotales.length;
   const precioUnidad = parseFloat(form.precio);
+  // En una venta el precio es obligatorio; en el resto de bajas, la indemnización es opcional
+  const sinPrecio = !esVenta && form.precio.trim() === "";
+  const unidad = cantidad === 1 ? (esVenta ? "venta" : "baja") : (esVenta ? "ventas" : "bajas");
 
   const handleSubmit = async () => {
     if (cantidad === 0) { setError("Selecciona al menos un animal."); return; }
     if (esOtro && !form.otro_nombre.trim()) { setError("Indica el nombre del animal."); return; }
-    if (!form.fecha_venta) { setError("Indica la fecha de venta."); return; }
-    if (isNaN(precioUnidad) || precioUnidad < 0) { setError("Indica un precio válido."); return; }
+    if (!form.fecha_venta) { setError("Indica la fecha."); return; }
+    if (!sinPrecio && (isNaN(precioUnidad) || precioUnidad < 0)) {
+      setError(esVenta ? "Indica un precio válido." : "Indica una indemnización válida o déjala vacía."); return;
+    }
 
     // Fecha de venta debe ser posterior al nacimiento
     if (!esOtro) {
@@ -90,20 +98,20 @@ function ModalRegistrarVenta({
         (a) => form.crotales.includes(a.crotal) && form.fecha_venta <= a.fecha_nacimiento
       );
       if (malos.length > 0) {
-        setError(`La fecha de venta debe ser posterior al nacimiento de: ${malos.map((a) => a.nombre ?? a.crotal).join(", ")}.`);
+        setError(`La fecha debe ser posterior al nacimiento de: ${malos.map((a) => a.nombre ?? a.crotal).join(", ")}.`);
         return;
       }
     } else if (esOtro && form.otro_fecha_nac && form.fecha_venta <= form.otro_fecha_nac) {
-      setError("La fecha de venta debe ser posterior a la fecha de nacimiento indicada."); return;
+      setError("La fecha debe ser posterior a la fecha de nacimiento indicada."); return;
     }
 
     setLoading(true);
     setError("");
 
     const comunes = {
-      precio: precioUnidad.toFixed(2),
+      precio: sinPrecio ? undefined : precioUnidad.toFixed(2),
       destino: form.destino,
-      comprador: form.comprador.trim() || undefined,
+      comprador: esVenta ? form.comprador.trim() || undefined : undefined,
       notas: form.notas.trim() || undefined,
     };
 
@@ -125,16 +133,16 @@ function ModalRegistrarVenta({
         });
       } else {
         await animalesApi.venderLote(ganaderiaId, {
-          crotales: form.crotales, fecha_venta: form.fecha_venta, ...comunes,
+          crotales: form.crotales, motivo_salida: form.motivo, fecha_venta: form.fecha_venta, ...comunes,
         });
       }
 
-      toast({ title: cantidad === 1 ? "Venta registrada" : `${cantidad} ventas registradas` });
+      toast({ title: cantidad === 1 ? `${esVenta ? "Venta" : "Baja"} registrada` : `${cantidad} ${unidad} registradas` });
       setForm(FORM_INICIAL);
       onRegistrada();
       onClose();
     } catch (e) {
-      setError(mensajeError(e, "Error al registrar la venta."));
+      setError(mensajeError(e, "Error al registrar la baja."));
     } finally {
       setLoading(false);
     }
@@ -148,18 +156,38 @@ function ModalRegistrarVenta({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Registrar venta</DialogTitle>
+          <DialogTitle>Registrar baja</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          {/* Motivo */}
+          <div className="space-y-1.5">
+            <Label>Motivo</Label>
+            <Select value={form.motivo} disabled={loading}
+              onValueChange={(v) => setForm((prev) => ({
+                ...prev, motivo: v as MotivoSalida,
+                // "¿No está en el censo?" solo tiene sentido en una venta
+                esOtro: v === "venta" ? prev.esOtro : false,
+              }))}>
+              <SelectTrigger aria-label="Motivo de la baja"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(MOTIVO_CONFIG).map(([valor, { label }]) => (
+                  <SelectItem key={valor} value={valor}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Animales */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label>{esOtro ? "Animal no registrado" : "Animales"}</Label>
-              <button type="button" className="text-xs font-medium text-primary hover:underline" disabled={loading}
-                onClick={() => setForm((prev) => ({ ...prev, esOtro: !prev.esOtro, crotales: [] }))}>
-                {esOtro ? "Elegir del censo" : "¿No está en el censo?"}
-              </button>
+              {esVenta && (
+                <button type="button" className="text-xs font-medium text-primary hover:underline" disabled={loading}
+                  onClick={() => setForm((prev) => ({ ...prev, esOtro: !prev.esOtro, crotales: [] }))}>
+                  {esOtro ? "Elegir del censo" : "¿No está en el censo?"}
+                </button>
+              )}
             </div>
             {!esOtro && (
               <SelectorAnimales animales={animales} seleccion={form.crotales}
@@ -209,9 +237,9 @@ function ModalRegistrarVenta({
             </div>
           )}
 
-          {/* Fecha de venta */}
+          {/* Fecha */}
           <div className="space-y-1.5">
-            <Label htmlFor="fecha-venta">Fecha de venta</Label>
+            <Label htmlFor="fecha-venta">{esVenta ? "Fecha de venta" : "Fecha de la baja"}</Label>
             <Input
               id="fecha-venta"
               type="date"
@@ -222,17 +250,20 @@ function ModalRegistrarVenta({
 
           {/* Precio */}
           <div className="space-y-1.5">
-            <Label htmlFor="precio">{cantidad > 1 ? "Precio por animal (€)" : "Precio (€)"}</Label>
+            <Label htmlFor="precio">
+              {esVenta ? "Precio" : "Indemnización"}{cantidad > 1 ? " por animal" : ""} (€)
+              {!esVenta && <span className="font-normal text-muted-foreground"> (Opcional)</span>}
+            </Label>
             <Input
               id="precio"
               type="number"
               min="0"
               step="0.01"
-              placeholder="1200.00"
+              placeholder={esVenta ? "1200.00" : "Si la hay, p. ej. del seguro"}
               value={form.precio}
               onChange={(e) => set("precio", e.target.value)}
             />
-            {cantidad > 1 && precioUnidad >= 0 && (
+            {cantidad > 1 && !sinPrecio && precioUnidad >= 0 && (
               <p className="text-sm text-muted-foreground">
                 Total: {cantidad} × {eur(precioUnidad)} ={" "}
                 <span className="font-semibold text-foreground">{eur(precioUnidad * cantidad)}</span>
@@ -240,7 +271,8 @@ function ModalRegistrarVenta({
             )}
           </div>
 
-          {/* Destino */}
+          {/* Destino y comprador: solo en ventas */}
+          {esVenta && (<>
           <div className="space-y-1.5">
             <Label>Destino</Label>
             <Select value={form.destino} onValueChange={(v) => set("destino", v as DestinoVenta)}>
@@ -264,6 +296,7 @@ function ModalRegistrarVenta({
               onChange={(e) => set("comprador", e.target.value)}
             />
           </div>
+          </>)}
 
           {/* Notas */}
           <div className="space-y-1.5">
@@ -287,7 +320,7 @@ function ModalRegistrarVenta({
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {cantidad > 1 ? `Registrar ${cantidad} ventas` : "Registrar venta"}
+            {cantidad > 1 ? `Registrar ${cantidad} ${unidad}` : `Registrar ${unidad}`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -306,7 +339,7 @@ const MOTIVO_CONFIG: Record<string, { label: string }> = {
   "cesión":         { label: "Cesión" },
 };
 
-export function VentasPage() {
+export function BajasPage() {
   const navigate = useNavigate();
   const { ganaderiaActual } = useGanaderiaStore();
   const { puedeEditar } = usePermisos();
@@ -403,9 +436,9 @@ export function VentasPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Ventas</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Bajas</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {salidasAnio.length} salidas en {anio}
+            {salidasAnio.length} {salidasAnio.length === 1 ? "baja" : "bajas"} en {anio} · ventas, muertes y otras salidas
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -427,7 +460,7 @@ export function VentasPage() {
           {puedeEditar && (
             <Button onClick={() => setModalAbierto(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Registrar venta
+              Registrar baja
             </Button>
           )}
         </div>
@@ -457,12 +490,12 @@ export function VentasPage() {
           <TrendingUp className="h-10 w-10 opacity-30" />
           <p className="font-medium">
             {filtroMotivo === "todos"
-              ? `No hay salidas registradas en ${anio}`
-              : `No hay salidas por "${MOTIVO_CONFIG[filtroMotivo].label.toLowerCase()}" en ${anio}`}
+              ? `No hay bajas registradas en ${anio}`
+              : `No hay bajas por "${MOTIVO_CONFIG[filtroMotivo].label.toLowerCase()}" en ${anio}`}
           </p>
           {puedeEditar && filtroMotivo === "todos" && (
             <p className="text-xs">
-              Usa "Registrar venta" o da de baja un animal desde su ficha.
+              Usa "Registrar baja" o hazlo desde la ficha del animal.
             </p>
           )}
         </Card>
@@ -530,7 +563,7 @@ export function VentasPage() {
         </DialogContent>
       </Dialog>
 
-      <ModalRegistrarVenta
+      <ModalRegistrarBaja
         open={modalAbierto}
         ganaderiaId={ganaderiaActual.id}
         animales={animales}
