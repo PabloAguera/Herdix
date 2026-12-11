@@ -1,5 +1,9 @@
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Beef, Baby, TrendingUp, ShoppingCart, Settings, Heart, Bot, Wallet, Syringe, X } from "lucide-react";
+import {
+  LayoutDashboard, Beef, Baby, TrendingUp, ShoppingCart, Settings, Heart, Bot, Wallet, Syringe, X,
+  PanelLeftClose, PanelLeftOpen,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
@@ -15,7 +19,28 @@ const navItems = [
   { to: "/compras", label: "Compras", icon: ShoppingCart },
   { to: "/gastos", label: "Gastos", icon: Wallet },
   { to: "/agente", label: "Asistente IA", icon: Bot },
+  { to: "/ajustes", label: "Ajustes", icon: Settings },
 ];
+
+const CLAVE_PLEGADO = "herdly-menu-plegado";
+
+/**
+ * Menú plegado (solo iconos) en pantallas medianas y grandes. Se recuerda en el
+ * navegador; la primera vez sale plegado si la pantalla es muy baja (móvil en horizontal).
+ */
+function useMenuPlegado() {
+  const [plegado, setPlegado] = useState(() => {
+    try {
+      const guardado = localStorage.getItem(CLAVE_PLEGADO);
+      if (guardado !== null) return guardado === "1";
+    } catch { /* sin almacenamiento */ }
+    return window.innerHeight < 500;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(CLAVE_PLEGADO, plegado ? "1" : "0"); } catch { /* sin almacenamiento */ }
+  }, [plegado]);
+  return [plegado, setPlegado] as const;
+}
 
 interface SidebarProps {
   /** En móvil, controla si el panel está desplegado. Se ignora en escritorio (siempre visible). */
@@ -26,6 +51,12 @@ interface SidebarProps {
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { ganaderiaActual, ganaderias, seleccionarGanaderia } = useGanaderiaStore();
+  const [plegadoGuardado, setPlegado] = useMenuPlegado();
+  // El panel desplegable del móvil en vertical siempre va completo
+  const plegado = plegadoGuardado && !open;
+
+  // Textos que se ocultan con el menú plegado (solo en md+, donde existe esa opción)
+  const texto = plegado ? "md:hidden" : "";
 
   return (
     <>
@@ -40,14 +71,17 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto border-r bg-[#f0f7f1] transition-transform duration-300 ease-in-out",
+          // dvh: la altura visible real en el móvil (100vh incluye la barra del navegador y corta el final)
+          "fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r bg-[#f0f7f1] transition-[transform,width] duration-300 ease-in-out",
           "md:static md:z-auto md:translate-x-0",
+          plegado && "md:w-16",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        {/* Logo */}
-        <div className="relative flex h-24 items-center justify-center px-4 shrink-0">
-          <img src="/logo.png" alt="Herdix" className="h-20 w-auto object-contain" />
+        {/* Logo y botones de cerrar / plegar */}
+        <div className={cn("relative flex shrink-0 items-center justify-center px-4", plegado ? "md:h-14 md:px-2" : "h-24", "max-md:h-16")}>
+          <img src="/logo.png" alt="Herdix"
+            className={cn("h-20 w-auto object-contain max-md:h-12", plegado && "md:hidden")} />
           <button
             onClick={onClose}
             aria-label="Cerrar menú"
@@ -55,32 +89,45 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           >
             <X className="h-5 w-5" />
           </button>
+          <button
+            onClick={() => setPlegado(!plegado)}
+            aria-label={plegado ? "Mostrar el menú completo" : "Plegar el menú"}
+            title={plegado ? "Mostrar el menú completo" : "Plegar el menú"}
+            className={cn(
+              "hidden rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground md:block",
+              !plegado && "absolute right-2 top-2"
+            )}
+          >
+            {plegado ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+          </button>
         </div>
 
         <Separator />
 
         {/* Selector de ganadería */}
-        <div className="px-4 py-4 shrink-0">
-          <p className="mb-2 px-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className={cn("shrink-0 px-4 py-4 max-md:py-3", plegado && "md:px-2 md:py-3")}>
+          <p className={cn("mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground", texto)}>
             Ganadería
           </p>
           <div className="space-y-1">
             {ganaderias.map((g) => (
               <button
                 key={g.id}
+                title={g.nombre}
                 onClick={() => {
                   seleccionarGanaderia(g);
                   onClose?.();
                 }}
                 className={cn(
-                  "w-full rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors flex items-center gap-2",
+                  "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
+                  plegado && "md:justify-center md:px-0",
                   ganaderiaActual?.id === g.id
                     ? "bg-primary text-primary-foreground"
                     : "hover:bg-accent hover:text-accent-foreground"
                 )}
               >
                 <span className="text-base leading-none">{getEspecieConfig(g.tipo).icono}</span>
-                <span className="truncate">{g.nombre}</span>
+                <span className={cn("truncate", texto)}>{g.nombre}</span>
               </button>
             ))}
           </div>
@@ -88,9 +135,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
         <Separator />
 
-        {/* Navegación */}
-        <nav className="flex-1 px-4 py-4">
-          <p className="mb-2 px-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        {/* Navegación (Ajustes incluido, justo después del resto: en el móvil siempre queda a la vista) */}
+        <nav className={cn("px-4 py-4 max-md:py-3", plegado && "md:px-2")}>
+          <p className={cn("mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground", texto)}>
             Gestión
           </p>
           <ul className="space-y-1">
@@ -99,9 +146,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <NavLink
                   to={to}
                   onClick={onClose}
+                  title={plegado ? label : undefined}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors max-md:py-2",
+                      plegado && "md:justify-center md:px-0",
                       isActive
                         ? "bg-accent text-accent-foreground"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -109,33 +158,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   }
                 >
                   <Icon className="h-5 w-5 shrink-0" />
-                  {label}
+                  <span className={texto}>{label}</span>
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-
-        <Separator />
-
-        {/* Settings */}
-        <div className="px-4 py-4 shrink-0">
-          <NavLink
-            to="/ajustes"
-            onClick={onClose}
-            className={({ isActive }) =>
-              cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              )
-            }
-          >
-            <Settings className="h-5 w-5 shrink-0" />
-            Ajustes
-          </NavLink>
-        </div>
       </aside>
     </>
   );
