@@ -96,6 +96,7 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 ### Compras
 - Registro de compras de animales con fecha, vendedor y precio
 - Historial de compras filtrable por año
+- **Deshacer una compra**: al eliminarla (desde Compras o Historial → Entradas), el animal sale también del censo
 
 ### Gastos
 - Página **Gastos** en el menú, con pestañas: **Resumen**, **Alimentación**, **Veterinario**, **Fincas** y **Otros**
@@ -370,6 +371,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Deshacer compras.** Eliminar una compra borra también el animal del censo, sin casilla (antes era opcional y venía sin marcar); el diálogo indica qué animal se elimina. `DELETE /compras/{id}` usa ahora `eliminar_animal=true` por defecto. En Nacimientos se mantiene la casilla opcional. |
 | 2026-12-11 | **Deshacer ventas y bajas.** Eliminar una salida (desde Ventas o Historial) devuelve el animal al censo con los datos que tenía (incluidas las observaciones) y borra su venta, así que deja de contar en el inicio y en los totales. No se devuelve si se vendió con "¿No está en el censo?" (crotal `HIST-`) ni si ya se había vuelto a dar de alta. `DELETE /animales/historial/{crotal}` responde ahora 200 con `{"devuelto_al_censo": bool}`. Tests nuevos: `test_deshacer_salida.py`. |
 | 2026-12-11 | **Aviso en pantalla si el correo no sale.** Los correos se envían durante la petición en vez de en segundo plano, para saber si Brevo los acepta. Si falla el de verificación, la cuenta se crea igual y la pantalla lo dice (`correo_enviado: false` en la respuesta de `/auth/register`) con un botón para reenviarlo; `/auth/reenviar-verificacion` y `/auth/olvide-password` responden 503 con un mensaje claro (con un email desconocido siguen respondiendo lo mismo que siempre). El log de Render distingue el bloqueo de IP de Brevo de una clave caducada. Tests nuevos: `test_correo_fallido.py`. |
 | 2026-12-10 | **Una sola preñez activa por madre.** El backend responde 409 si la madre ya tiene una preñez sin confirmar, y en el formulario aparece al final de la lista como "ya registrada", sin poder elegirse. Corregido además un fallo de permisos: al registrar preñeces y compras no se comprobaba que el `ganaderia_id` del cuerpo fuera el de la URL, así que un usuario podía escribir en una ganadería ajena llamando directamente a la API. Tests nuevos: `test_reproduccion.py`. |

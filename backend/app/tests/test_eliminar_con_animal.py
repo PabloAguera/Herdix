@@ -27,10 +27,18 @@ def _crotales(client, base, headers, ruta="/animales/"):
     return [a["crotal"] for a in client.get(base + ruta, headers=headers).json()]
 
 
-def test_por_defecto_el_animal_sigue_en_el_censo(client, registro):
+def test_por_defecto(client, registro):
+    """Al borrar un nacimiento la cría se queda; al borrar una compra el animal sale del censo."""
     url, base, headers, crotal = registro
     assert client.delete(url, headers=headers).status_code == 204
     assert client.delete(url, headers=headers).status_code == 404
+    esperado = [] if "/compras/" in url else [crotal]
+    assert _crotales(client, base, headers) == esperado
+
+
+def test_solo_el_registro(client, registro):
+    url, base, headers, crotal = registro
+    assert client.delete(url, params={"eliminar_animal": False}, headers=headers).status_code == 204
     assert _crotales(client, base, headers) == [crotal]
 
 

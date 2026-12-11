@@ -45,13 +45,14 @@ def registrar_compra(
 def eliminar_compra(
     ganaderia_id: int,
     compra_id: int,
-    eliminar_animal: bool = False,
+    eliminar_animal: bool = True,
     gu: GanaderiaUsuario = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
     """
-    Elimina un registro de compra. Con ?eliminar_animal=true borra también el animal
-    del censo (si ya salió de la ganadería, su historial no se toca).
+    Deshace una compra registrada por error: borra el registro y también el animal del
+    censo, porque nunca llegó a entrar (si ya salió de la ganadería, su historial no se
+    toca). Con ?eliminar_animal=false solo se borra el registro de la compra.
     """
     compra = db.query(CompraAnio).filter_by(id=compra_id, ganaderia_id=ganaderia_id).first()
     if not compra:

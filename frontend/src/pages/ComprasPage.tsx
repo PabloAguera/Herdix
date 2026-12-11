@@ -353,7 +353,8 @@ export function ComprasPage() {
       await animalesApi.eliminarCompra(ganaderiaActual.id, eliminandoId, eliminarAnimal);
       setCompras((prev) => prev.filter((c) => c.id !== eliminandoId));
       if (eliminarAnimal) cargarNombres();
-      toast({ title: eliminarAnimal ? "Compra y animal eliminados" : "Compra eliminada" });
+      toast({ title: eliminarAnimal ? "Compra deshecha" : "Compra eliminada",
+        description: eliminarAnimal ? "El animal ya no está en el censo." : undefined });
     } catch {
       toast({ variant: "destructive", title: "Error al eliminar" });
     } finally {
@@ -485,6 +486,7 @@ export function ComprasPage() {
       <DialogEliminarRegistro
         open={eliminandoId !== null}
         titulo="¿Eliminar compra?"
+        siempreConAnimal
         animal={eliminando && enCenso.has(eliminando.crotal_animal) ? animalLabel(eliminando.crotal_animal) : null}
         onCancel={() => setEliminandoId(null)}
         onConfirm={handleEliminar}

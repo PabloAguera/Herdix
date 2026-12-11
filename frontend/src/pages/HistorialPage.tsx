@@ -333,6 +333,7 @@ export function HistorialPage() {
       <DialogEliminarRegistro
         open={eliminandoCompraId !== null}
         titulo="¿Eliminar registro de compra?"
+        siempreConAnimal
         animal={eliminandoCompra && enCenso.has(eliminandoCompra.crotal_animal)
           ? animalLabel(eliminandoCompra.crotal_animal) : null}
         onCancel={() => setEliminandoCompraId(null)}

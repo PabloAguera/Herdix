@@ -87,7 +87,7 @@ export const animalesApi = {
   registrarCompra: (ganaderiaId: number, data: CompraCreate) =>
     apiClient.post<Compra>(`/ganaderias/${ganaderiaId}/compras/`, data).then((r) => r.data),
 
-  eliminarCompra: (ganaderiaId: number, compraId: number, eliminarAnimal = false) =>
+  eliminarCompra: (ganaderiaId: number, compraId: number, eliminarAnimal = true) =>
     apiClient.delete(`/ganaderias/${ganaderiaId}/compras/${compraId}`, { params: { eliminar_animal: eliminarAnimal } }),
 
   // ── Reproducción ──────────────────────────────────────────────────────────
