@@ -13,6 +13,8 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { mensajeError } from "@/lib/errores";
+import { textoDeshacerSalida } from "@/lib/salidas";
 
 type Vista = "salidas" | "entradas";
 
@@ -68,14 +70,20 @@ export function HistorialPage() {
     });
   }, [ganaderiaActual]);
 
+  const eliminandoSalida = historial.find((a) => a.crotal === eliminandoCrotal);
+
   const handleEliminarSalida = async () => {
     if (!eliminandoCrotal || !ganaderiaActual) return;
     try {
-      await animalesApi.eliminarHistorial(ganaderiaActual.id, eliminandoCrotal);
+      const { devuelto_al_censo } = await animalesApi.eliminarHistorial(ganaderiaActual.id, eliminandoCrotal);
       setHistorial((prev) => prev.filter((a) => a.crotal !== eliminandoCrotal));
-      toast({ title: "Registro eliminado del historial" });
-    } catch {
-      toast({ variant: "destructive", title: "Error al eliminar" });
+      if (devuelto_al_censo) setEnCenso((prev) => new Set(prev).add(eliminandoCrotal));
+      toast({
+        title: "Salida deshecha",
+        description: devuelto_al_censo ? `${eliminandoSalida?.nombre ?? eliminandoCrotal} vuelve a estar en el censo.` : undefined,
+      });
+    } catch (err) {
+      toast({ variant: "destructive", title: "No se pudo deshacer", description: mensajeError(err) });
     } finally {
       setEliminandoCrotal(null);
     }
@@ -311,11 +319,13 @@ export function HistorialPage() {
       {/* Diálogos de confirmación */}
       <Dialog open={eliminandoCrotal !== null} onOpenChange={(o) => !o && setEliminandoCrotal(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>¿Eliminar registro de salida?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-          <DialogFooter>
+          <DialogHeader>
+            <DialogTitle>{eliminandoSalida?.motivo_salida === "venta" ? "¿Deshacer esta venta?" : "¿Deshacer esta salida?"}</DialogTitle>
+          </DialogHeader>
+          {eliminandoSalida && <p className="text-sm text-muted-foreground">{textoDeshacerSalida(eliminandoSalida)}</p>}
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setEliminandoCrotal(null)}>Cancelar</Button>
-            <Button variant="destructive" onClick={handleEliminarSalida}>Eliminar</Button>
+            <Button variant="destructive" onClick={handleEliminarSalida}>Deshacer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

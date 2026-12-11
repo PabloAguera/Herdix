@@ -15,16 +15,20 @@ def g(client, usuario_y_token, ganaderia):
 
 def _vender(client, g, precio="900"):
     base, headers, crotal, gid = g
-    assert client.post(f"{base}/animales/", headers=headers, json={
-        "crotal": crotal, "nombre": "Mora", "fecha_nacimiento": "2022-01-01", "sexo": "hembra", "rol": "madre",
-        "composicion_racial": {}, "ganaderia_id": gid}).status_code == 201
+    # Tras deshacer una venta el animal vuelve al censo: solo se da de alta si no está
+    if client.get(f"{base}/animales/{crotal}", headers=headers).status_code == 404:
+        assert client.post(f"{base}/animales/", headers=headers, json={
+            "crotal": crotal, "nombre": "Mora", "fecha_nacimiento": "2022-01-01", "sexo": "hembra", "rol": "madre",
+            "composicion_racial": {}, "ganaderia_id": gid}).status_code == 201
     salida = {"crotal": crotal, "fecha_salida": "2026-03-01", "motivo_salida": "venta", "precio": precio}
     assert client.post(f"{base}/animales/{crotal}/salida", headers=headers, json=salida).status_code == 200
 
 
 def _borrar(client, g):
     base, headers, crotal, _ = g
-    assert client.delete(f"{base}/animales/historial/{crotal}", headers=headers).status_code == 204
+    resp = client.delete(f"{base}/animales/historial/{crotal}", headers=headers)
+    assert resp.status_code == 200, resp.json()
+    return resp.json()["devuelto_al_censo"]
 
 
 def _precios(client, db, g):

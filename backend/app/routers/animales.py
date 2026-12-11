@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_ganaderia_usuario, require_editor
 from app.db.database import get_db
-from app.models.animal import Animal, RolAnimal
+from app.models.animal import PREFIJO_CROTAL_PROVISIONAL, Animal, RolAnimal
 from app.models.animal_historial import AnimalHistorial, MotivoSalida
 from app.models.compra import CompraAnio
 from app.models.ganaderia import GanaderiaUsuario, RolUsuario
@@ -312,7 +312,11 @@ def listar_historial(
     return db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id).all()
 
 
-@router.delete("/historial/{crotal}", status_code=status.HTTP_204_NO_CONTENT)
+# Animales vendidos con "¿No está en el censo?": nunca estuvieron en el censo
+PREFIJO_SIN_CENSO = "HIST-"
+
+
+@router.delete("/historial/{crotal}")
 def eliminar_historial(
     ganaderia_id: int,
     crotal: str,
@@ -320,15 +324,40 @@ def eliminar_historial(
     db: Session = Depends(get_db),
 ):
     """
-    Elimina una entrada del historial y su venta, si la tiene (borrado físico, solo si
-    fue introducida por error).
+    Deshace una salida registrada por error: borra la entrada del historial y su venta,
+    si la tiene, y devuelve el animal al censo activo con los datos que tenía.
+    No se devuelve si nunca estuvo en el censo (venta de un animal no registrado) o si
+    ya vuelve a estar en él (p. ej. porque se dio de alta otra vez a mano).
     """
     entry = db.query(AnimalHistorial).filter_by(crotal=crotal, ganaderia_id=ganaderia_id).first()
     if not entry:
         raise HTTPException(status_code=404, detail="Registro no encontrado en el historial")
     db.query(VentaAnio).filter_by(crotal_animal=crotal, ganaderia_id=ganaderia_id).delete()
+
+    devuelto = (
+        not crotal.startswith(PREFIJO_SIN_CENSO)
+        and db.query(Animal.crotal).filter_by(crotal=crotal).first() is None
+    )
+    if devuelto:
+        db.add(Animal(
+            crotal=entry.crotal,
+            nombre=entry.nombre,
+            fecha_nacimiento=entry.fecha_nacimiento,
+            sexo=entry.sexo,
+            rol=entry.rol,
+            composicion_racial=entry.composicion_racial,
+            raza_texto=entry.raza_texto,
+            padre_crotal=entry.padre_crotal,
+            padre_desc=entry.padre_desc,
+            madre_crotal=entry.madre_crotal,
+            ganaderia_id=entry.ganaderia_id,
+            observaciones=entry.observaciones,
+            fecha_alta=None,  # el historial no la guarda
+            crotal_provisional=entry.crotal.startswith(PREFIJO_CROTAL_PROVISIONAL),
+        ))
     db.delete(entry)
     db.commit()
+    return {"devuelto_al_censo": devuelto}
 
 
 # ─── Nacimientos ───────────────────────────────────────────────────────────────

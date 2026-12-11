@@ -3,6 +3,7 @@ import { TrendingUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { mensajeError } from "@/lib/errores";
+import { textoDeshacerSalida } from "@/lib/salidas";
 import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
 import type { Animal, AnimalHistorial, DestinoVenta, Sexo, Venta } from "@/types";
@@ -342,14 +343,21 @@ export function VentasPage() {
     animalesApi.listar(ganaderiaActual.id).then(setAnimales);
   }, [ganaderiaActual]);
 
+  const eliminando = salidas.find((s) => s.crotal === eliminandoCrotal);
+
   const handleEliminar = async () => {
     if (!eliminandoCrotal || !ganaderiaActual) return;
     try {
-      await animalesApi.eliminarHistorial(ganaderiaActual.id, eliminandoCrotal);
+      const { devuelto_al_censo } = await animalesApi.eliminarHistorial(ganaderiaActual.id, eliminandoCrotal);
       setSalidas((prev) => prev.filter((s) => s.crotal !== eliminandoCrotal));
-      toast({ title: "Registro eliminado" });
-    } catch {
-      toast({ variant: "destructive", title: "Error al eliminar" });
+      cargarDatos();
+      animalesApi.listar(ganaderiaActual.id).then(setAnimales);
+      toast({
+        title: eliminando?.motivo_salida === "venta" ? "Venta deshecha" : "Salida deshecha",
+        description: devuelto_al_censo ? `${eliminando?.nombre ?? eliminandoCrotal} vuelve a estar en el censo.` : undefined,
+      });
+    } catch (err) {
+      toast({ variant: "destructive", title: "No se pudo deshacer", description: mensajeError(err) });
     } finally {
       setEliminandoCrotal(null);
     }
@@ -491,11 +499,13 @@ export function VentasPage() {
 
       <Dialog open={eliminandoCrotal !== null} onOpenChange={(o) => !o && setEliminandoCrotal(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>¿Eliminar registro de salida?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer. El animal no se restaurará al censo.</p>
-          <DialogFooter>
+          <DialogHeader>
+            <DialogTitle>{eliminando?.motivo_salida === "venta" ? "¿Deshacer esta venta?" : "¿Deshacer esta salida?"}</DialogTitle>
+          </DialogHeader>
+          {eliminando && <p className="text-sm text-muted-foreground">{textoDeshacerSalida(eliminando)}</p>}
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setEliminandoCrotal(null)}>Cancelar</Button>
-            <Button variant="destructive" onClick={handleEliminar}>Eliminar</Button>
+            <Button variant="destructive" onClick={handleEliminar}>Deshacer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

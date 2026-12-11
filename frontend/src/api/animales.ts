@@ -53,7 +53,9 @@ export const animalesApi = {
     apiClient.get<AnimalHistorial[]>(`${base(ganaderiaId)}/historial/`).then((r) => r.data),
 
   eliminarHistorial: (ganaderiaId: number, crotal: string) =>
-    apiClient.delete(`${base(ganaderiaId)}/historial/${crotal}`),
+    apiClient
+      .delete<{ devuelto_al_censo: boolean }>(`${base(ganaderiaId)}/historial/${crotal}`)
+      .then((r) => r.data),
 
   // ── Nacimientos ───────────────────────────────────────────────────────
   listarNacimientos: (ganaderiaId: number, anio?: number) =>

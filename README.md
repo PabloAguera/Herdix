@@ -72,6 +72,7 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 - Al registrar la salida de un animal (venta, muerte natural, sacrificio, depredador, cesión), el animal pasa al historial de forma inmutable
 - El historial conserva todos los datos del animal más fecha de salida y motivo
 - Si la salida es por venta con precio, se crea automáticamente un registro en ventas
+- **Deshacer una salida**: al eliminar una venta o una baja (desde Ventas o Historial), el animal vuelve al censo activo con sus datos y la venta deja de contar en los totales
 
 ### Nacimientos
 - Registro de nacimientos con fecha, sexo de la cría, madre y padre
@@ -369,6 +370,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Deshacer ventas y bajas.** Eliminar una salida (desde Ventas o Historial) devuelve el animal al censo con los datos que tenía (incluidas las observaciones) y borra su venta, así que deja de contar en el inicio y en los totales. No se devuelve si se vendió con "¿No está en el censo?" (crotal `HIST-`) ni si ya se había vuelto a dar de alta. `DELETE /animales/historial/{crotal}` responde ahora 200 con `{"devuelto_al_censo": bool}`. Tests nuevos: `test_deshacer_salida.py`. |
 | 2026-12-11 | **Aviso en pantalla si el correo no sale.** Los correos se envían durante la petición en vez de en segundo plano, para saber si Brevo los acepta. Si falla el de verificación, la cuenta se crea igual y la pantalla lo dice (`correo_enviado: false` en la respuesta de `/auth/register`) con un botón para reenviarlo; `/auth/reenviar-verificacion` y `/auth/olvide-password` responden 503 con un mensaje claro (con un email desconocido siguen respondiendo lo mismo que siempre). El log de Render distingue el bloqueo de IP de Brevo de una clave caducada. Tests nuevos: `test_correo_fallido.py`. |
 | 2026-12-10 | **Una sola preñez activa por madre.** El backend responde 409 si la madre ya tiene una preñez sin confirmar, y en el formulario aparece al final de la lista como "ya registrada", sin poder elegirse. Corregido además un fallo de permisos: al registrar preñeces y compras no se comprobaba que el `ganaderia_id` del cuerpo fuera el de la URL, así que un usuario podía escribir en una ganadería ajena llamando directamente a la API. Tests nuevos: `test_reproduccion.py`. |
 | 2026-12-10 | **Ordenación del censo.** Selector en la página Animales: edad de mayor a menor (por defecto), de menor a mayor, o sexo (machos primero, de mayor a menor edad). Antes no había un orden definido. Se ordena en el navegador y se combina con el buscador y los filtros. |
