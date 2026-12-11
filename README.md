@@ -68,11 +68,11 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 - **Ordenación del censo**: por edad de mayor a menor (por defecto), de menor a mayor, o por sexo (machos primero y, dentro de cada sexo, de mayor a menor edad)
 - **Observaciones**: nota libre por animal (vacunas, tratamientos…) que se ve y se edita en su ficha. Se conserva en el historial cuando el animal sale, y el asistente la lee al consultar un animal
 
-### Historial de animales
-- Al registrar la salida de un animal (venta, muerte natural, sacrificio, depredador, cesión), el animal pasa al historial de forma inmutable
+### Salidas del censo
+- Al registrar la salida de un animal (venta, muerte natural, sacrificio, depredador, cesión), el animal pasa al historial de salidas, que se consulta en la página Ventas
 - El historial conserva todos los datos del animal más fecha de salida y motivo
 - Si la salida es por venta con precio, se crea automáticamente un registro en ventas
-- **Deshacer una salida**: al eliminar una venta o una baja (desde Ventas o Historial), el animal vuelve al censo activo con sus datos y la venta deja de contar en los totales
+- **Deshacer una salida**: al eliminar una venta o una baja desde Ventas, el animal vuelve al censo activo con sus datos y la venta deja de contar en los totales
 
 ### Nacimientos
 - Registro de nacimientos con fecha, sexo de la cría, madre y padre
@@ -90,13 +90,13 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 ### Ventas
 - Registro de ventas con fecha, comprador, precio y destino (**carne** o **vida**)
 - **Venta de varios animales a la vez**: en "Registrar venta" se pueden elegir uno o varios animales del censo (con buscador), con fecha, precio por animal, comprador y destino comunes. Cada animal queda como una venta individual y es todo o nada: si uno falla, no se registra ninguno
-- Historial de ventas filtrable por año
+- Listado de salidas filtrable por año y por motivo (venta, muerte natural, depredador, sacrificio, cesión)
 - Se crea automáticamente al registrar una salida por venta con precio
 
 ### Compras
 - Registro de compras de animales con fecha, vendedor y precio
 - Historial de compras filtrable por año
-- **Deshacer una compra**: al eliminarla (desde Compras o Historial → Entradas), el animal sale también del censo
+- **Deshacer una compra**: al eliminarla desde Compras, el animal sale también del censo
 
 ### Gastos
 - Página **Gastos** en el menú, con pestañas: **Resumen**, **Alimentación**, **Veterinario**, **Fincas** y **Otros**
@@ -326,7 +326,7 @@ La app queda con su propio icono, se abre a pantalla completa y no requiere abri
 
 | Acción | Admin | Colaborador | Solo lectura |
 |---|---|---|---|
-| Ver todas las páginas (animales, nacimientos, reproducción, ventas, compras, gastos, historial) | ✓ | ✓ | ✓ |
+| Ver todas las páginas (animales, nacimientos, reproducción, ventas, compras, gastos) | ✓ | ✓ | ✓ |
 | Usar el asistente IA (solo consulta datos) | ✓ | ✓ | ✓ |
 | Dar de alta, editar y eliminar animales | ✓ | ✓ | — |
 | Registrar nacimientos, ventas, compras y gastos | ✓ | ✓ | — |
@@ -371,6 +371,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Eliminada la página Historial.** Duplicaba Ventas (salidas) y Compras (entradas). Se quitan la página, su ruta `/historial`, la entrada del menú y el acceso rápido del inicio, que pasa a ser "Registrar gasto". La página Ventas gana un filtro por motivo de salida. El historial de salidas sigue en la base de datos y en la API (lo usan Ventas, el inicio, la ficha de los animales que ya salieron y el asistente). |
 | 2026-12-11 | **Deshacer compras.** Eliminar una compra borra también el animal del censo, sin casilla (antes era opcional y venía sin marcar); el diálogo indica qué animal se elimina. `DELETE /compras/{id}` usa ahora `eliminar_animal=true` por defecto. En Nacimientos se mantiene la casilla opcional. |
 | 2026-12-11 | **Deshacer ventas y bajas.** Eliminar una salida (desde Ventas o Historial) devuelve el animal al censo con los datos que tenía (incluidas las observaciones) y borra su venta, así que deja de contar en el inicio y en los totales. No se devuelve si se vendió con "¿No está en el censo?" (crotal `HIST-`) ni si ya se había vuelto a dar de alta. `DELETE /animales/historial/{crotal}` responde ahora 200 con `{"devuelto_al_censo": bool}`. Tests nuevos: `test_deshacer_salida.py`. |
 | 2026-12-11 | **Aviso en pantalla si el correo no sale.** Los correos se envían durante la petición en vez de en segundo plano, para saber si Brevo los acepta. Si falla el de verificación, la cuenta se crea igual y la pantalla lo dice (`correo_enviado: false` en la respuesta de `/auth/register`) con un botón para reenviarlo; `/auth/reenviar-verificacion` y `/auth/olvide-password` responden 503 con un mensaje claro (con un email desconocido siguen respondiendo lo mismo que siempre). El log de Render distingue el bloqueo de IP de Brevo de una clave caducada. Tests nuevos: `test_correo_fallido.py`. |

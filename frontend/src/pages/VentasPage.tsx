@@ -6,7 +6,7 @@ import { mensajeError } from "@/lib/errores";
 import { textoDeshacerSalida } from "@/lib/salidas";
 import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
-import type { Animal, AnimalHistorial, DestinoVenta, Sexo, Venta } from "@/types";
+import type { Animal, AnimalHistorial, DestinoVenta, MotivoSalida, Sexo, Venta } from "@/types";
 import { eur } from "@/lib/gastos";
 import { SelectorAnimales } from "@/components/SelectorAnimales";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -313,6 +313,7 @@ export function VentasPage() {
   const [destinoMap, setDestinoMap] = useState<Record<string, DestinoVenta>>({});
   const [animales, setAnimales] = useState<Animal[]>([]);
   const [anio, setAnio] = useState(ANIO_ACTUAL);
+  const [filtroMotivo, setFiltroMotivo] = useState<"todos" | MotivoSalida>("todos");
   const [loading, setLoading] = useState(true);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [eliminandoCrotal, setEliminandoCrotal] = useState<string | null>(null);
@@ -365,9 +366,10 @@ export function VentasPage() {
 
   if (!ganaderiaActual) return null;
 
-  // Filtrar por año seleccionado (client-side)
+  // Filtrar por año y motivo (client-side)
   const salidasAnio = salidas.filter(
     (s) => new Date(s.fecha_salida).getFullYear() === anio
+      && (filtroMotivo === "todos" || s.motivo_salida === filtroMotivo)
   );
 
   // Total: suma todos los precios registrados (ventas + indemnizaciones)
@@ -396,16 +398,25 @@ export function VentasPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Ventas</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {salidasAnio.length} salidas en {anio}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={filtroMotivo} onValueChange={(v) => setFiltroMotivo(v as typeof filtroMotivo)}>
+            <SelectTrigger className="w-44" aria-label="Motivo"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos los motivos</SelectItem>
+              {Object.entries(MOTIVO_CONFIG).map(([valor, { label }]) => (
+                <SelectItem key={valor} value={valor}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={String(anio)} onValueChange={(v) => setAnio(Number(v))}>
-            <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-28" aria-label="Año"><SelectValue /></SelectTrigger>
             <SelectContent>
               {ANIOS.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
             </SelectContent>
@@ -441,8 +452,12 @@ export function VentasPage() {
       ) : salidasAnio.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
           <TrendingUp className="h-10 w-10 opacity-30" />
-          <p className="font-medium">No hay salidas registradas en {anio}</p>
-          {puedeEditar && (
+          <p className="font-medium">
+            {filtroMotivo === "todos"
+              ? `No hay salidas registradas en ${anio}`
+              : `No hay salidas por "${MOTIVO_CONFIG[filtroMotivo].label.toLowerCase()}" en ${anio}`}
+          </p>
+          {puedeEditar && filtroMotivo === "todos" && (
             <p className="text-xs">
               Usa "Registrar venta" o da de baja un animal desde su ficha.
             </p>

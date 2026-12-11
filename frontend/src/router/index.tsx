@@ -7,7 +7,6 @@ import { AnimalesPage } from "@/pages/AnimalesPage";
 import { AnimalDetallePage } from "@/pages/AnimalDetallePage";
 import { NacimientosPage } from "@/pages/NacimientosPage";
 import { VentasPage } from "@/pages/VentasPage";
-import { HistorialPage } from "@/pages/HistorialPage";
 import { AjustesPage } from "@/pages/AjustesPage";
 import { ComprasPage } from "@/pages/ComprasPage";
 import { ReproduccionPage } from "@/pages/ReproduccionPage";
@@ -41,7 +40,6 @@ export const router = createBrowserRouter([
       { path: "ventas", element: <VentasPage /> },
       { path: "compras", element: <ComprasPage /> },
       { path: "gastos", element: <GastosPage /> },
-      { path: "historial", element: <HistorialPage /> },
       { path: "ajustes", element: <AjustesPage /> },
       { path: "agente", element: <AgentePage /> },
     ],

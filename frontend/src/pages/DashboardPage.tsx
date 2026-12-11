@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Beef, Baby, TrendingUp, History, ArrowRight,
+  Beef, Baby, TrendingUp, Wallet, ArrowRight,
   ShoppingCart, Heart, AlertTriangle, CalendarClock,
 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
@@ -184,10 +184,10 @@ export function DashboardPage() {
       border: "hover:border-teal-300",
     },
     {
-      to: "/historial",
-      label: "Ver historial",
-      desc: "Consulta el registro histórico",
-      icon: History,
+      to: "/gastos",
+      label: puedeEditar ? "Registrar gasto" : "Ver gastos",
+      desc: puedeEditar ? "Pienso, veterinario, fincas…" : "Consulta los gastos",
+      icon: Wallet,
       iconBg: "bg-slate-100 text-slate-600",
       border: "hover:border-slate-300",
     },
