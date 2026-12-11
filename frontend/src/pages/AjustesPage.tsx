@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Invitacion, Miembro, TipoGanaderia } from "@/types";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { mensajeError } from "@/lib/errores";
@@ -421,14 +422,19 @@ function InvitacionesCard({ ganaderiaId }: { ganaderiaId: number }) {
 
 function MiembrosCard({
   ganaderiaId,
+  nombreGanaderia,
   currentUserId,
 }: {
   ganaderiaId: number;
+  nombreGanaderia: string;
   currentUserId: number;
 }) {
   const [miembros, setMiembros] = useState<Miembro[]>([]);
   const [loading, setLoading] = useState(true);
   const [cambiandoId, setCambiandoId] = useState<number | null>(null);
+  // Miembro pendiente de confirmar que se quita de la ganadería
+  const [expulsando, setExpulsando] = useState<Miembro | null>(null);
+  const [quitando, setQuitando] = useState(false);
   const { toast } = useToast();
 
   const cargar = async () => {
@@ -459,12 +465,18 @@ function MiembrosCard({
     }
   };
 
-  const handleExpulsar = async (usuarioId: number) => {
+  const handleExpulsar = async () => {
+    if (!expulsando) return;
+    setQuitando(true);
     try {
-      await ganaderiasApi.expulsarUsuario(ganaderiaId, usuarioId);
+      await ganaderiasApi.expulsarUsuario(ganaderiaId, expulsando.usuario_id);
+      toast({ title: "Miembro eliminado", description: `${expulsando.nombre} ya no tiene acceso a la ganadería.` });
+      setExpulsando(null);
       await cargar();
-    } catch {
-      /* silencioso */
+    } catch (err) {
+      toast({ variant: "destructive", title: "No se pudo eliminar", description: mensajeError(err) });
+    } finally {
+      setQuitando(false);
     }
   };
 
@@ -517,7 +529,7 @@ function MiembrosCard({
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7 text-destructive hover:text-destructive"
-                    onClick={() => handleExpulsar(m.usuario_id)}
+                    onClick={() => setExpulsando(m)}
                     title="Expulsar de la ganadería"
                   >
                     <UserMinus className="h-3.5 w-3.5" />
@@ -535,6 +547,31 @@ function MiembrosCard({
           ))}
         </ul>
       </CardContent>
+
+      <Dialog open={expulsando !== null} onOpenChange={(o) => !o && !quitando && setExpulsando(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>¿Eliminar a {expulsando?.nombre} de la ganadería?</DialogTitle>
+            <DialogDescription>
+              Dejará de tener acceso a «{nombreGanaderia}». Sus datos y lo que haya registrado se conservan, y
+              podrás volver a invitarle con un enlace cuando quieras.
+            </DialogDescription>
+          </DialogHeader>
+          {expulsando && (
+            <p className="rounded-md border px-3 py-2 text-sm">
+              <span className="font-medium">{expulsando.nombre}</span>
+              <span className="block text-xs text-muted-foreground">{expulsando.email} · {ROL_LABEL[expulsando.rol]}</span>
+            </p>
+          )}
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setExpulsando(null)} disabled={quitando}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleExpulsar} disabled={quitando}>
+              {quitando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
@@ -662,6 +699,7 @@ export function AjustesPage() {
             <InvitacionesCard ganaderiaId={ganaderiaActual.id} />
             <MiembrosCard
               ganaderiaId={ganaderiaActual.id}
+              nombreGanaderia={ganaderiaActual.nombre}
               currentUserId={usuario.id}
             />
           </section>
