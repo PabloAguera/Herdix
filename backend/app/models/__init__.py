@@ -7,6 +7,7 @@ from app.models.venta import VentaAnio
 from app.models.compra import CompraAnio
 from app.models.gasto import Gasto
 from app.models.reproduccion import Prenez
+from app.models.vacunacion import Vacunacion
 
 __all__ = [
     "Usuario",
@@ -21,4 +22,5 @@ __all__ = [
     "CompraAnio",
     "Gasto",
     "Prenez",
+    "Vacunacion",
 ]

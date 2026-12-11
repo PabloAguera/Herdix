@@ -12,6 +12,7 @@ from app.models.ganaderia import GanaderiaUsuario, RolUsuario
 from app.models.nacimiento import NacimientoAnio
 from app.models.reproduccion import Prenez
 from app.models.venta import VentaAnio
+from app.models.vacunacion import Vacunacion
 from app.schemas.animal import AnimalCreate, AnimalRead, AnimalUpdate, CrotalUpdate
 from app.schemas.animal_historial import AnimalHistorialRead, AnimalSalidaRequest, VentaLoteRequest
 from app.schemas.nacimiento import NacimientoCreate, NacimientoRead
@@ -50,6 +51,7 @@ _REFERENCIAS_CROTAL = [
     (Prenez, ("crotal_madre", "crotal_padre")),
     (CompraAnio, ("crotal_animal",)),
     (VentaAnio, ("crotal_animal",)),
+    (Vacunacion, ("crotal_animal",)),
 ]
 
 

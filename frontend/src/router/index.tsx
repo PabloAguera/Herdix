@@ -12,6 +12,7 @@ import { ComprasPage } from "@/pages/ComprasPage";
 import { ReproduccionPage } from "@/pages/ReproduccionPage";
 import { AgentePage } from "@/pages/AgentePage";
 import { GastosPage } from "@/pages/GastosPage";
+import { VacunacionPage } from "@/pages/VacunacionPage";
 import { OlvidePasswordPage } from "@/pages/OlvidePasswordPage";
 import { RestablecerPasswordPage } from "@/pages/RestablecerPasswordPage";
 import { VerificarEmailPage } from "@/pages/VerificarEmailPage";
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
       { path: "animales/:crotal", element: <AnimalDetallePage /> },
       { path: "nacimientos", element: <NacimientosPage /> },
       { path: "reproduccion", element: <ReproduccionPage /> },
+      { path: "vacunacion", element: <VacunacionPage /> },
       { path: "ventas", element: <VentasPage /> },
       { path: "compras", element: <ComprasPage /> },
       { path: "gastos", element: <GastosPage /> },

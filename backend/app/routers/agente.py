@@ -24,6 +24,7 @@ from app.models.reproduccion import Prenez
 from app.models.venta import VentaAnio
 from app.models.gasto import Gasto
 from app.services.ventas import ventas_vigentes
+from app.services import vacunaciones as servicio_vacunaciones
 
 router = APIRouter(
     prefix="/ganaderias/{ganaderia_id}/agente",
@@ -128,6 +129,14 @@ HERRAMIENTAS: list[dict] = [
                           "description": "Filtrar por categoría."},
             "tipo": {"type": ["string", "null"], "description": "Filtro parcial por tipo (p. ej. 'pienso', 'gasóleo')."},
             "vendedor": {"type": ["string", "null"], "description": "Filtro parcial por vendedor o veterinario."},
+        }, "required": []}),
+    _tool("listar_vacunaciones",
+        "Lista las vacunas y tratamientos puestos a los animales (fecha, animal y vacuna), del más reciente "
+        "al más antiguo. Úsala para '¿cuándo vacuné a Mora?' o '¿a quién puse la vacuna de la lengua azul este año?'.",
+        {"type": "object", "properties": {
+            "anio": {"type": ["integer", "null"], "description": "Año concreto. Omitir para todos."},
+            "animal": {"type": ["string", "null"], "description": "Filtro parcial por nombre o crotal del animal."},
+            "vacuna": {"type": ["string", "null"], "description": "Filtro parcial por vacuna o tratamiento."},
         }, "required": []}),
     _tool("listar_prenyeces",
         "Lista las preñeces activas con nombre y crotal de madre, fecha de cubrición, fecha esperada de parto y días que quedan.",
@@ -491,6 +500,19 @@ def _hijos_de_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
     }
 
 
+def _listar_vacunaciones(db: Session, ganaderia_id: int, params: dict) -> dict:
+    nombres = servicio_vacunaciones.nombres_animales(db, ganaderia_id)
+    animal = (params.get("animal") or "").strip().lower()
+    vacuna = (params.get("vacuna") or "").strip().lower()
+    filas = [
+        {"fecha": _s(v.fecha), "nombre": nombres.get(v.crotal_animal), "crotal": v.crotal_animal, "vacuna": v.vacuna}
+        for v in servicio_vacunaciones.listar(db, ganaderia_id, params.get("anio"))
+        if (not animal or animal in v.crotal_animal.lower() or animal in (nombres.get(v.crotal_animal) or "").lower())
+        and (not vacuna or vacuna in v.vacuna.lower())
+    ]
+    return {"total": len(filas), "vacunaciones": filas[:200]}
+
+
 def _listar_prenyeces(db: Session, ganaderia_id: int) -> dict:
     hoy = date.today()
     prenyeces = (
@@ -537,6 +559,7 @@ def _ejecutar_herramienta(nombre: str, params: dict, db: Session, ganaderia_id: 
         "listar_ventas": lambda: _listar_ventas(db, ganaderia_id, params),
         "hijos_de_animal": lambda: _hijos_de_animal(db, ganaderia_id, params),
         "listar_prenyeces": lambda: _listar_prenyeces(db, ganaderia_id),
+        "listar_vacunaciones": lambda: _listar_vacunaciones(db, ganaderia_id, params),
     }
     fn = mapa.get(nombre)
     return fn() if fn else {"error": f"Herramienta desconocida: {nombre}"}
@@ -565,7 +588,7 @@ def chat(
         f'Eres el asistente de gestión de la ganadería "{ganaderia.nombre}" (tipo: {tipo_label}).\n'
         f"Hoy es {hoy}.\n\n"
         "Tu función es responder preguntas sobre los animales, nacimientos, compras, ventas, "
-        "reproducciones, gastos y estadísticas de esta ganadería.\n"
+        "reproducciones, gastos, vacunaciones y estadísticas de esta ganadería.\n"
         "Usa siempre las herramientas para obtener datos reales antes de responder — nunca inventes cifras.\n"
         "IMPORTANTE — nombres de animales: el ganadero conoce a sus animales por el NOMBRE, no por el crotal. "
         "Al responder, usa siempre el nombre del animal como identificador principal. "

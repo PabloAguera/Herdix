@@ -233,6 +233,23 @@ export interface Venta {
 
 // ─── Gastos ────────────────────────────────────────────────────────────────
 
+// ─── Vacunación ────────────────────────────────────────────────────────────
+
+export interface Vacunacion {
+  id: number;
+  ganaderia_id: number;
+  crotal_animal: string;
+  nombre_animal: string | null;
+  vacuna: string;
+  fecha: string;
+}
+
+export interface VacunacionCreate {
+  crotales: string[];
+  vacuna: string;
+  fecha: string;
+}
+
 export type CategoriaGasto = "alimentacion" | "veterinario" | "fincas" | "otros";
 
 export interface Gasto {

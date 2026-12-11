@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Beef, Baby, TrendingUp, ShoppingCart, Settings, Heart, Bot, Wallet, X } from "lucide-react";
+import { LayoutDashboard, Beef, Baby, TrendingUp, ShoppingCart, Settings, Heart, Bot, Wallet, Syringe, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
@@ -10,6 +10,7 @@ const navItems = [
   { to: "/animales", label: "Animales", icon: Beef },
   { to: "/nacimientos", label: "Nacimientos", icon: Baby },
   { to: "/reproduccion", label: "Reproducción", icon: Heart },
+  { to: "/vacunacion", label: "Vacunación", icon: Syringe },
   { to: "/ventas", label: "Ventas", icon: TrendingUp },
   { to: "/compras", label: "Compras", icon: ShoppingCart },
   { to: "/gastos", label: "Gastos", icon: Wallet },

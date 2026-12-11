@@ -77,7 +77,8 @@ def test_lector_no_puede_escribir_en_ningun_endpoint(client, ganaderia, lector):
 def test_lector_puede_ver_todas_las_paginas(client, ganaderia, lector):
     base = f"/ganaderias/{ganaderia['id']}"
     for ruta in ("/animales/", "/animales/historial/", "/animales/nacimientos/", "/ventas/", "/compras/",
-                 "/gastos/", "/gastos/resumen", "/gastos/sugerencias", "/reproduccion/"):
+                 "/gastos/", "/gastos/resumen", "/gastos/sugerencias", "/reproduccion/",
+                 "/vacunaciones/", "/vacunaciones/sugerencias"):
         resp = client.get(base + ruta, headers=lector[1])
         assert resp.status_code == 200, f"{ruta} devolvió {resp.status_code}"
 

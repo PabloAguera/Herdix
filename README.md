@@ -98,6 +98,12 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 - Historial de compras filtrable por año
 - **Deshacer una compra**: al eliminarla desde Compras, el animal sale también del censo
 
+### Vacunación
+- Registro de vacunas y tratamientos: animal, vacuna / tratamiento y fecha, por años como Ventas
+- Se pueden elegir **varios animales a la vez** (cada uno queda como una fila); un mismo animal puede aparecer varias veces en el año
+- Buscador por animal o vacuna y sugerencias con las vacunas ya usadas
+- Los registros siguen al animal si cambia de crotal o sale del censo
+
 ### Gastos
 - Página **Gastos** en el menú, con pestañas: **Resumen**, **Alimentación**, **Veterinario**, **Fincas** y **Otros**
 - Cada gasto tiene fecha, tipo, vendedor (o veterinario), precio y notas
@@ -129,7 +135,7 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
 ### Asistente IA
 - Chat en lenguaje natural para consultar datos de la ganadería
 - Basado en Groq (plan gratuito con cuota diaria por cuenta; si se agota, el asistente lo avisa con un mensaje claro en vez de fallar)
-- El agente dispone de **10 herramientas** para consultar la base de datos en tiempo real:
+- El agente dispone de **11 herramientas** para consultar la base de datos en tiempo real:
   - `estadisticas_ganaderia` — Resumen estadístico del censo
   - `listar_animales` — Filtros por sexo, rol, raza o nombre
   - `detalle_animal` — Ficha completa de un animal por crotal
@@ -139,6 +145,7 @@ Aplicación web de gestión ganadera para explotaciones bovinas y equinas. Permi
   - `listar_compras` — Compras por año
   - `listar_ventas` — Ventas con comprador, precio y destino
   - `listar_prenyeces` — Preñeces activas con días para el parto
+  - `listar_vacunaciones` — Vacunas y tratamientos por año, animal o vacuna (p. ej. "¿cuándo vacuné a Mora?")
   - `resumen_gastos` — Gastos por año, categoría, tipo o vendedor (p. ej. "¿cuánto gasté en pienso este año?")
 - Responde en español usando nombres de animales como identificador principal
 - Historial de conversaciones persistente por ganadería (localStorage)
@@ -326,10 +333,10 @@ La app queda con su propio icono, se abre a pantalla completa y no requiere abri
 
 | Acción | Admin | Colaborador | Solo lectura |
 |---|---|---|---|
-| Ver todas las páginas (animales, nacimientos, reproducción, ventas, compras, gastos) | ✓ | ✓ | ✓ |
+| Ver todas las páginas (animales, nacimientos, reproducción, ventas, compras, gastos, vacunación) | ✓ | ✓ | ✓ |
 | Usar el asistente IA (solo consulta datos) | ✓ | ✓ | ✓ |
 | Dar de alta, editar y eliminar animales | ✓ | ✓ | — |
-| Registrar nacimientos, ventas, compras y gastos | ✓ | ✓ | — |
+| Registrar nacimientos, ventas, compras, gastos y vacunaciones | ✓ | ✓ | — |
 | Gestionar preñeces | ✓ | ✓ | — |
 | Cambiar el crotal de un animal (una vez) | ✓ | ✓ | — |
 | Corregir un crotal ya cambiado | ✓ | — | — |
@@ -371,6 +378,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Nueva página Vacunación.** Tabla `vacunaciones` (migración `f2a3b4c5d6e7`) con animal, vacuna / tratamiento y fecha. Endpoints `/ganaderias/{id}/vacunaciones` (listar por año, registrar para uno o varios animales en una sola transacción, borrar) y `/vacunaciones/sugerencias`. La vacuna se guarda con la misma escritura que la primera vez que se usó, para que agrupe bien. El cambio de crotal actualiza también sus vacunaciones. Nueva herramienta del asistente `listar_vacunaciones`. Tests nuevos: `test_vacunaciones.py`. |
 | 2026-12-11 | **Eliminada la página Historial.** Duplicaba Ventas (salidas) y Compras (entradas). Se quitan la página, su ruta `/historial`, la entrada del menú y el acceso rápido del inicio, que pasa a ser "Registrar gasto". La página Ventas gana un filtro por motivo de salida. El historial de salidas sigue en la base de datos y en la API (lo usan Ventas, el inicio, la ficha de los animales que ya salieron y el asistente). |
 | 2026-12-11 | **Deshacer compras.** Eliminar una compra borra también el animal del censo, sin casilla (antes era opcional y venía sin marcar); el diálogo indica qué animal se elimina. `DELETE /compras/{id}` usa ahora `eliminar_animal=true` por defecto. En Nacimientos se mantiene la casilla opcional. |
 | 2026-12-11 | **Deshacer ventas y bajas.** Eliminar una salida (desde Ventas o Historial) devuelve el animal al censo con los datos que tenía (incluidas las observaciones) y borra su venta, así que deja de contar en el inicio y en los totales. No se devuelve si se vendió con "¿No está en el censo?" (crotal `HIST-`) ni si ya se había vuelto a dar de alta. `DELETE /animales/historial/{crotal}` responde ahora 200 con `{"devuelto_al_censo": bool}`. Tests nuevos: `test_deshacer_salida.py`. |
