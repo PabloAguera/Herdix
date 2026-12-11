@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { gastosApi } from "@/api/gastos";
 import { useToast } from "@/hooks/use-toast";
 import { mensajeError } from "@/lib/errores";
@@ -332,6 +333,9 @@ function PestanaCategoria({
   const cfg = categoriaGasto(categoria);
   const total = gastos.reduce((acc, g) => acc + parseFloat(g.precio), 0);
 
+  const [pagina, setPagina] = usePagina([categoria, anio]);
+  const pag = paginar(gastos, pagina);
+
   // Desglose por tipo, de mayor a menor
   const desglose = useMemo(() => {
     const m = new Map<string, number>();
@@ -393,7 +397,7 @@ function PestanaCategoria({
             </tr>
           </thead>
           <tbody className="divide-y">
-            {gastos.map((g) => (
+            {pag.visibles.map((g) => (
               <tr key={g.id} className="hover:bg-muted/20">
                 <td className="px-5 py-4 whitespace-nowrap">{formatFecha(g.fecha)}</td>
                 <td className="px-5 py-4 font-semibold">{g.tipo}</td>
@@ -422,7 +426,7 @@ function PestanaCategoria({
 
       {/* Tarjetas (móvil) */}
       <div className="space-y-2 md:hidden">
-        {gastos.map((g) => (
+        {pag.visibles.map((g) => (
           <Card key={g.id}>
             <CardContent className="flex items-start gap-3 p-4">
               <button type="button" className="min-w-0 flex-1 text-left"
@@ -446,6 +450,8 @@ function PestanaCategoria({
           </Card>
         ))}
       </div>
+
+      <Paginacion {...pag} onCambiar={setPagina} />
     </div>
   );
 }

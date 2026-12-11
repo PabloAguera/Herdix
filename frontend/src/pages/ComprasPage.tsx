@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ShoppingCart, Loader2, Plus, Trash2 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
 import type { Compra, RolAnimal, Sexo, TipoGanaderia } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -362,6 +363,8 @@ export function ComprasPage() {
     }
   };
 
+  const [pagina, setPagina] = usePagina([ganaderiaActual?.id, anio]);
+
   if (!ganaderiaActual) return null;
 
   const total = compras.reduce((acc, c) => acc + parseFloat(c.precio), 0);
@@ -442,7 +445,7 @@ export function ComprasPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {compras.map((c) => (
+              {paginar(compras, pagina).visibles.map((c) => (
                 <tr key={c.id} className="hover:bg-muted/20 transition-colors cursor-pointer"
                   onClick={() => navigate(`/animales/${c.crotal_animal}`)}>
                   <td className="px-5 py-4 text-base text-foreground">
@@ -481,6 +484,8 @@ export function ComprasPage() {
           </table>
         </div>
       )}
+
+      <Paginacion {...paginar(compras, pagina)} onCambiar={setPagina} />
 
       {/* Dialog confirmar eliminación */}
       <DialogEliminarRegistro

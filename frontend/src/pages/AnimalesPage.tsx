@@ -4,6 +4,7 @@ import { Plus, Search, Trash2, Pencil, AlertTriangle, ArrowUpDown } from "lucide
 import { PREFIJO_CROTAL_PROVISIONAL } from "@/lib/crotal";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import { normalizarRaza } from "@/lib/utils";
@@ -449,6 +450,8 @@ export function AnimalesPage() {
     return `${Math.floor(meses / 12)} años`;
   };
 
+  const [pagina, setPagina] = usePagina([ganaderiaActual?.id, busqueda, filtroSexo, filtroRol, orden]);
+
   if (!ganaderiaActual) return null;
 
   return (
@@ -561,7 +564,7 @@ export function AnimalesPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {filtrados.map((animal) => (
+              {paginar(filtrados, pagina).visibles.map((animal) => (
                 <tr
                   key={animal.crotal}
                   className="hover:bg-muted/20 transition-colors cursor-pointer"
@@ -611,6 +614,8 @@ export function AnimalesPage() {
           </table>
         </div>
       )}
+
+      <Paginacion {...paginar(filtrados, pagina)} onCambiar={setPagina} />
 
       <ModalAltaAnimal
         open={modalAbierto}

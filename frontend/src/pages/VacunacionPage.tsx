@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Loader2, Plus, Search, Syringe, Trash2 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { useToast } from "@/hooks/use-toast";
 import { animalesApi } from "@/api/animales";
 import { vacunacionesApi } from "@/api/vacunaciones";
@@ -142,6 +143,8 @@ export function VacunacionPage() {
     }
   };
 
+  const [pagina, setPagina] = usePagina([gid, anio, busqueda]);
+
   if (!ganaderiaActual) return null;
 
   const q = normalizar(busqueda.trim());
@@ -204,7 +207,7 @@ export function VacunacionPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {visibles.map((r) => (
+              {paginar(visibles, pagina).visibles.map((r) => (
                 <tr key={r.id} className="cursor-pointer transition-colors hover:bg-muted/20"
                   onClick={() => navigate(`/animales/${r.crotal_animal}`)}>
                   <td className="px-3 py-4 sm:px-5">
@@ -228,6 +231,8 @@ export function VacunacionPage() {
           </table>
         </div>
       )}
+
+      <Paginacion {...paginar(visibles, pagina)} onCambiar={setPagina} />
 
       <Dialog open={eliminando !== null} onOpenChange={(o) => !o && setEliminando(null)}>
         <DialogContent className="max-w-sm">

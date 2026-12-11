@@ -5,6 +5,7 @@ import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { mensajeError } from "@/lib/errores";
 import { textoDeshacerSalida } from "@/lib/salidas";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
 import type { Animal, AnimalHistorial, DestinoVenta, MotivoSalida, Sexo, Venta } from "@/types";
 import { eur } from "@/lib/gastos";
@@ -364,6 +365,8 @@ export function VentasPage() {
     }
   };
 
+  const [pagina, setPagina] = usePagina([ganaderiaActual?.id, anio, filtroMotivo]);
+
   if (!ganaderiaActual) return null;
 
   // Filtrar por año y motivo (client-side)
@@ -478,7 +481,7 @@ export function VentasPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {salidasAnio.map((s) => (
+              {paginar(salidasAnio, pagina).visibles.map((s) => (
                 <tr key={s.crotal} className="hover:bg-muted/20 transition-colors cursor-pointer"
                   onClick={() => navigate(`/animales/${s.crotal}`)}>
                   <td className="px-5 py-4 text-base text-foreground">
@@ -511,6 +514,8 @@ export function VentasPage() {
           </table>
         </div>
       )}
+
+      <Paginacion {...paginar(salidasAnio, pagina)} onCambiar={setPagina} />
 
       <Dialog open={eliminandoCrotal !== null} onOpenChange={(o) => !o && setEliminandoCrotal(null)}>
         <DialogContent className="max-w-sm">

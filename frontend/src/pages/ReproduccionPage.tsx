@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Heart, Loader2, Plus, Trash2, CheckCircle2, Pencil } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
 import { normalizarRaza } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
@@ -678,6 +679,8 @@ export function ReproduccionPage() {
     }
   };
 
+  const [pagina, setPagina] = usePagina([ganaderiaActual?.id]);
+
   if (!ganaderiaActual) return null;
 
   const atrasadas = prenyeces.filter((p) => diasRestantes(p.fecha_esperada_parto) < 0).length;
@@ -777,7 +780,7 @@ export function ReproduccionPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {prenyeces.map((p) => {
+              {paginar(prenyeces, pagina).visibles.map((p) => {
                 const dias = diasRestantes(p.fecha_esperada_parto);
                 return (
                   <tr key={p.id} className="hover:bg-muted/20 transition-colors cursor-pointer"
@@ -824,6 +827,8 @@ export function ReproduccionPage() {
           </table>
         </div>
       )}
+
+      <Paginacion {...paginar(prenyeces, pagina)} onCambiar={setPagina} />
 
       {/* Dialogs */}
       <Dialog open={eliminandoId !== null} onOpenChange={(o) => !o && setEliminandoId(null)}>

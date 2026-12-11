@@ -3,6 +3,7 @@ import { Plus, Baby, Loader2, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
+import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
 import { normalizarRaza } from "@/lib/utils";
@@ -348,6 +349,8 @@ export function NacimientosPage() {
     }
   };
 
+  const [pagina, setPagina] = usePagina([ganaderiaActual?.id, anio]);
+
   if (!ganaderiaActual) return null;
 
   return (
@@ -399,7 +402,7 @@ export function NacimientosPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {nacimientos.map((n) => (
+              {paginar(nacimientos, pagina).visibles.map((n) => (
                 <tr key={n.id} className="hover:bg-muted/20 transition-colors cursor-pointer"
                   onClick={() => navigate(`/animales/${n.crotal_animal}`)}>
                   <td className="px-5 py-4 text-base text-foreground">
@@ -431,6 +434,8 @@ export function NacimientosPage() {
           </table>
         </div>
       )}
+
+      <Paginacion {...paginar(nacimientos, pagina)} onCambiar={setPagina} />
 
       <ModalNacimiento
         open={modalAbierto} ganaderiaId={ganaderiaActual.id} animales={animales}
