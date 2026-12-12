@@ -17,5 +17,6 @@ class VentaCreate(BaseModel):
 
 class VentaRead(VentaCreate):
     id: int
+    historial_id: int | None = None
 
     model_config = {"from_attributes": True}

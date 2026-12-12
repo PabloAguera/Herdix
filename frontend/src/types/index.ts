@@ -103,6 +103,8 @@ export interface AnimalUpdate {
 // ─── Historial ─────────────────────────────────────────────────────────────
 
 export interface AnimalHistorial extends Animal {
+  /** Id de la baja: un mismo animal (crotal) puede tener varias si se recompra */
+  id: number;
   fecha_salida: string;
   motivo_salida: MotivoSalida;
   precio: string | null;
@@ -223,6 +225,8 @@ export interface PrenezUpdate {
 
 export interface Venta {
   id: number;
+  /** Baja de la que sale la venta */
+  historial_id: number | null;
   anio: number;
   fecha_exacta: string | null;
   crotal_animal: string;

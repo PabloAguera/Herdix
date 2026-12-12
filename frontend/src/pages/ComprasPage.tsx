@@ -172,6 +172,7 @@ function ModalRegistrarCompra({
                   tipo={tipoGanaderia}
                   required
                   autoFocus
+                  generarEnGanaderia={ganaderiaId}
                 />
               </div>
               <div className="space-y-1.5">

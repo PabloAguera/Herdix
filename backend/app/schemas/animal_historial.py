@@ -38,6 +38,7 @@ class VentaLoteRequest(BaseModel):
 
 
 class AnimalHistorialRead(BaseModel):
+    id: int
     crotal: str
     nombre: str | None
     fecha_nacimiento: date

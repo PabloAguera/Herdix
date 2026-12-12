@@ -21,9 +21,16 @@ def _salida(client, g, crotal, motivo="venta", precio="900"):
     assert client.post(f"{base}/animales/{crotal}/salida", json=datos, headers=headers).status_code == 200
 
 
+def _id_baja(client, g, crotal):
+    """Id de la baja más reciente de ese crotal."""
+    base, headers, _ = g
+    bajas = [h for h in client.get(f"{base}/animales/historial/", headers=headers).json() if h["crotal"] == crotal]
+    return max(bajas, key=lambda h: (h["fecha_salida"], h["id"]))["id"]
+
+
 def _deshacer(client, g, crotal):
     base, headers, _ = g
-    resp = client.delete(f"{base}/animales/historial/{crotal}", headers=headers)
+    resp = client.delete(f"{base}/animales/historial/{_id_baja(client, g, crotal)}", headers=headers)
     assert resp.status_code == 200, resp.json()
     return resp.json()["devuelto_al_censo"]
 

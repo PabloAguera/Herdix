@@ -26,7 +26,9 @@ class RolAnimal(str, PyEnum):
 class Animal(Base):
     """
     Censo vivo actual de la ganadería.
-    La PK es el crotal oficial completo (ej: ES120456789).
+    La PK es (crotal, ganaderia_id): el crotal es único dentro de cada ganadería, pero
+    dos ganaderías pueden tenerlo a la vez (p. ej. una lo vendió a otra y aún no ha
+    registrado la baja). Las ganaderías no comparten datos entre sí.
     Cuando el animal sale, se mueve a AnimalHistorial y se elimina aquí.
     """
     __tablename__ = "animales"
@@ -62,7 +64,7 @@ class Animal(Base):
     )
 
     ganaderia_id: Mapped[int] = mapped_column(
-        ForeignKey("ganaderias.id", ondelete="RESTRICT"), nullable=False, index=True
+        ForeignKey("ganaderias.id", ondelete="RESTRICT"), primary_key=True, nullable=False, index=True
     )
 
     # Texto libre del ganadero (vacunas, tratamientos, carácter…). Pasa al historial con el animal.

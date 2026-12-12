@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { Dices, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getEspecieConfig } from "@/lib/especieConfig";
+import { animalesApi } from "@/api/animales";
+import { mensajeError } from "@/lib/errores";
 import type { TipoGanaderia } from "@/types";
 
 // ─── Bovino: prefijo país + número ───────────────────────────────────────────
@@ -46,6 +49,50 @@ interface CrotalInputProps {
   id?: string;
   autoFocus?: boolean;
   placeholder?: string;
+  /** Si se indica, muestra el botón para generar un crotal aleatorio libre en esta ganadería */
+  generarEnGanaderia?: number;
+}
+
+// ─── Botón de crotal aleatorio ────────────────────────────────────────────────
+
+function BotonGenerarCrotal({
+  ganaderiaId,
+  prefijo,
+  onGenerado,
+}: {
+  ganaderiaId: number;
+  prefijo: string;
+  onGenerado: (crotal: string) => void;
+}) {
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
+
+  const generar = async () => {
+    setCargando(true);
+    setError("");
+    try {
+      onGenerado(await animalesApi.generarCrotal(ganaderiaId, prefijo));
+    } catch (e) {
+      setError(mensajeError(e, "No se pudo generar el crotal"));
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={generar}
+        disabled={cargando}
+        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-60"
+      >
+        {cargando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Dices className="h-3.5 w-3.5" />}
+        Generar crotal aleatorio
+      </button>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </>
+  );
 }
 
 // ─── Componente ───────────────────────────────────────────────────────────────
@@ -58,9 +105,19 @@ export function CrotalInput({
   id,
   autoFocus,
   placeholder,
+  generarEnGanaderia,
 }: CrotalInputProps) {
   const [touched, setTouched] = useState(false);
   const config = getEspecieConfig(tipo);
+
+  const botonGenerar = (prefijo: string) =>
+    generarEnGanaderia !== undefined && (
+      <BotonGenerarCrotal
+        ganaderiaId={generarEnGanaderia}
+        prefijo={prefijo}
+        onGenerado={(c) => { onChange(c); setTouched(true); }}
+      />
+    );
 
   // ── Equino ──────────────────────────────────────────────────────────────
   if (tipo === "equino") {
@@ -106,6 +163,7 @@ export function CrotalInput({
           />
         </div>
         {invalid && <p className="text-xs text-destructive">{config.crotal_hint}</p>}
+        {botonGenerar(prefix)}
       </div>
     );
   }
@@ -154,6 +212,7 @@ export function CrotalInput({
         />
       </div>
       {invalid && <p className="text-xs text-destructive">{config.crotal_hint}</p>}
+      {botonGenerar(prefix)}
     </div>
   );
 }

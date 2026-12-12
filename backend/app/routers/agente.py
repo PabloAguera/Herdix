@@ -58,7 +58,19 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     respuesta: str
 
+
+def _ultima_baja(db: Session, ganaderia_id: int, crotal: str) -> AnimalHistorial | None:
+    """La baja más reciente de un crotal (un animal recomprado puede tener varias)."""
+    return (
+        db.query(AnimalHistorial)
+        .filter_by(ganaderia_id=ganaderia_id, crotal=crotal)
+        .order_by(AnimalHistorial.fecha_salida.desc(), AnimalHistorial.id.desc())
+        .first()
+    )
+
+
 # ─── Cliente Groq ───────────────────────────────────────────
+
 
 def _get_client() -> OpenAI:
     api_key = os.environ.get("GROQ_API_KEY", "")
@@ -321,7 +333,7 @@ def _detalle_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
             "observaciones": animal.observaciones,
         }
 
-    historial = db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
+    historial = _ultima_baja(db, ganaderia_id, crotal)
     if historial:
         return {
             "encontrado": True,
@@ -365,7 +377,7 @@ def _listar_nacimientos(db: Session, ganaderia_id: int, params: dict) -> dict:
         a = db.query(Animal).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
         if a:
             return a.nombre
-        h = db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
+        h = _ultima_baja(db, ganaderia_id, crotal)
         return h.nombre if h else None
 
     def _nombre_animal(crotal):
@@ -374,7 +386,7 @@ def _listar_nacimientos(db: Session, ganaderia_id: int, params: dict) -> dict:
         a = db.query(Animal).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
         if a:
             return a.nombre
-        h = db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
+        h = _ultima_baja(db, ganaderia_id, crotal)
         return h.nombre if h else None
 
     lista = [
@@ -481,8 +493,10 @@ def _listar_compras(db: Session, ganaderia_id: int, params: dict) -> dict:
     # El animal comprado puede seguir en el censo o haber salido ya
     crotales = [c.crotal_animal for c in compras]
     en_censo = {a.crotal: a for a in db.query(Animal).filter(Animal.ganaderia_id == ganaderia_id, Animal.crotal.in_(crotales))}
+    # Ordenadas de antigua a reciente: si un crotal tiene varias bajas, gana la última
     salidos = {h.crotal: h for h in db.query(AnimalHistorial).filter(
-        AnimalHistorial.ganaderia_id == ganaderia_id, AnimalHistorial.crotal.in_(crotales))}
+        AnimalHistorial.ganaderia_id == ganaderia_id, AnimalHistorial.crotal.in_(crotales))
+        .order_by(AnimalHistorial.fecha_salida, AnimalHistorial.id)}
 
     filas = []
     for c in compras:
@@ -625,7 +639,7 @@ def _hijos_de_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
     if crotal:
         animal = (
             db.query(Animal).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
-            or db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id, crotal=crotal).first()
+            or _ultima_baja(db, ganaderia_id, crotal)
         )
     elif nombre:
         animal = (
@@ -645,16 +659,16 @@ def _hijos_de_animal(db: Session, ganaderia_id: int, params: dict) -> dict:
     nacimientos = q.order_by(NacimientoAnio.fecha_exacta.desc().nullslast()).all()
 
     # Enriquecer cada cría con nombre y datos de venta si aplica
-    ventas_map = {
+    ventas_map = {  # si una cría se vendió varias veces, gana la última venta
         v.crotal_animal: v
-        for v in ventas_vigentes(db, ganaderia_id).all()
+        for v in ventas_vigentes(db, ganaderia_id).order_by(VentaAnio.fecha_exacta, VentaAnio.id).all()
     }
 
     def _nombre_cria(c):
         a = db.query(Animal).filter_by(ganaderia_id=ganaderia_id, crotal=c).first()
         if a:
             return a.nombre
-        h = db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id, crotal=c).first()
+        h = _ultima_baja(db, ganaderia_id, c)
         return h.nombre if h else None
 
     hijos = []

@@ -589,7 +589,8 @@ function ModalConfirmarParto({
           {/* Crotal de la cría */}
           <div className="space-y-1.5">
             <Label>Crotal del {cfg.cria_singular} *</Label>
-            <CrotalInput value={form.crotal_animal} onChange={(v) => set("crotal_animal", v)} tipo={tipoGanaderia} required autoFocus />
+            <CrotalInput value={form.crotal_animal} onChange={(v) => set("crotal_animal", v)} tipo={tipoGanaderia} required autoFocus
+              generarEnGanaderia={ganaderiaId} />
           </div>
 
           {/* Sexo + fecha */}

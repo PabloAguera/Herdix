@@ -19,6 +19,8 @@ export interface EspecieConfig {
   padre_ext_label: string; // "Toro externo" | "Semental externo"
   /** Raza predeterminada en formularios (vacío = sin default) */
   raza_default: string;
+  /** Ejemplo de nombre para un animal que no está en el censo */
+  ejemplo_nombre_animal: string;
 }
 
 export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
@@ -36,6 +38,7 @@ export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
     cria_fem_singular: "ternera",
     padre_ext_label: "Toro externo",
     raza_default: "",
+    ejemplo_nombre_animal: "Ej: Ternero de Romera, Novillo 2022…",
   },
   equino: {
     label: "Equino",
@@ -51,6 +54,7 @@ export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
     cria_fem_singular: "potra",
     padre_ext_label: "Semental externo",
     raza_default: "Percherona",
+    ejemplo_nombre_animal: "Ej: Potro de Lucera, Potra 2022…",
   },
 };
 

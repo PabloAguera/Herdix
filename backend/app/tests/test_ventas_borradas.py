@@ -26,7 +26,9 @@ def _vender(client, g, precio="900"):
 
 def _borrar(client, g):
     base, headers, crotal, _ = g
-    resp = client.delete(f"{base}/animales/historial/{crotal}", headers=headers)
+    bajas = [h for h in client.get(f"{base}/animales/historial/", headers=headers).json() if h["crotal"] == crotal]
+    ultima = max(bajas, key=lambda h: (h["fecha_salida"], h["id"]))
+    resp = client.delete(f"{base}/animales/historial/{ultima['id']}", headers=headers)
     assert resp.status_code == 200, resp.json()
     return resp.json()["devuelto_al_censo"]
 

@@ -38,6 +38,12 @@ class VentaAnio(Base):
         ForeignKey("ganaderias.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
+    # Baja de la que sale esta venta. Las ventas sin baja (de salidas borradas antes de
+    # diciembre de 2026) se ignoran: ver services/ventas.ventas_vigentes.
+    historial_id: Mapped[int | None] = mapped_column(
+        ForeignKey("animales_historial.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
     comprador: Mapped[str | None] = mapped_column(String(200), nullable=True)
     precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     destino: Mapped[DestinoVenta] = mapped_column(

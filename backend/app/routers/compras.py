@@ -57,7 +57,14 @@ def eliminar_compra(
     compra = db.query(CompraAnio).filter_by(id=compra_id, ganaderia_id=ganaderia_id).first()
     if not compra:
         raise HTTPException(status_code=404, detail="Compra no encontrada")
-    if eliminar_animal:
+    # El animal del censo solo viene de esta compra si es la última de ese crotal: si se
+    # vendió y se volvió a comprar, borrar la compra antigua no lo saca del censo.
+    hay_otra_posterior = db.query(CompraAnio.id).filter(
+        CompraAnio.ganaderia_id == ganaderia_id,
+        CompraAnio.crotal_animal == compra.crotal_animal,
+        CompraAnio.id > compra.id,
+    ).first() is not None
+    if eliminar_animal and not hay_otra_posterior:
         db.query(Animal).filter_by(crotal=compra.crotal_animal, ganaderia_id=ganaderia_id).delete()
     db.delete(compra)
     db.commit()

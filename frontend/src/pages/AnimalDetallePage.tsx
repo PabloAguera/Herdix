@@ -378,7 +378,10 @@ export function AnimalDetallePage() {
         // No está en censo: buscar en historial
         try {
           const hist = await animalesApi.listarHistorial(ganaderiaActual.id);
-          const encontrado = hist.find((h) => h.crotal === crotal);
+          // Si se vendió más de una vez (recomprado), la baja más reciente
+          const encontrado = hist
+            .filter((h) => h.crotal === crotal)
+            .sort((x, y) => y.fecha_salida.localeCompare(x.fecha_salida) || y.id - x.id)[0];
           if (encontrado) setHistorialAnimal(encontrado);
           else navigate(-1);
         } catch {
@@ -389,7 +392,10 @@ export function AnimalDetallePage() {
         // Buscar si hay compra registrada para este animal
         try {
           const compras = await animalesApi.listarCompras(ganaderiaActual.id);
-          const c = compras.find((c) => c.crotal_animal === crotal);
+          // Si se compró más de una vez (vendido y recomprado), la compra más reciente
+          const c = compras
+            .filter((c) => c.crotal_animal === crotal)
+            .sort((x, y) => y.id - x.id)[0];
           if (c) setCompra(c);
         } catch { /* silencioso */ }
 

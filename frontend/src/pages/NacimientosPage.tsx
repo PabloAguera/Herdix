@@ -170,7 +170,8 @@ function ModalNacimiento({
                 </div>
               ) : (
                 <CrotalInput id="crotal_animal" value={form.crotal_animal}
-                  onChange={(v) => set("crotal_animal", v)} tipo={tipoGanaderia} required autoFocus />
+                  onChange={(v) => set("crotal_animal", v)} tipo={tipoGanaderia} required autoFocus
+                  generarEnGanaderia={ganaderiaId} />
               )}
             </div>
             <div className="space-y-1.5">

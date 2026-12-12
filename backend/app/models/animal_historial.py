@@ -25,7 +25,10 @@ class AnimalHistorial(Base):
     """
     __tablename__ = "animales_historial"
 
-    crotal: Mapped[str] = mapped_column(String(20), primary_key=True)
+    # Una fila por cada baja: un mismo animal (mismo crotal) puede tener varias si se
+    # vende, se vuelve a comprar y se vende otra vez, o si pasa por varias ganaderías.
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    crotal: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     nombre: Mapped[str | None] = mapped_column(String(100), nullable=True)
     fecha_nacimiento: Mapped[date] = mapped_column(Date, nullable=False)
     sexo: Mapped[Sexo] = mapped_column(Enum(Sexo, name="sexo_animal"), nullable=False)
@@ -59,4 +62,4 @@ class AnimalHistorial(Base):
     notas: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     def __repr__(self) -> str:
-        return f"<AnimalHistorial crotal={self.crotal!r} motivo={self.motivo_salida}>"
+        return f"<AnimalHistorial id={self.id} crotal={self.crotal!r} motivo={self.motivo_salida}>"

@@ -32,6 +32,12 @@ export const animalesApi = {
   actualizar: (ganaderiaId: number, crotal: string, data: AnimalUpdate) =>
     apiClient.patch<Animal>(`${base(ganaderiaId)}/${crotal}`, data).then((r) => r.data),
 
+  /** Crotal aleatorio con el formato de la especie que no se ha usado nunca en la app */
+  generarCrotal: (ganaderiaId: number, prefijo?: string) =>
+    apiClient
+      .get<{ crotal: string }>(`${base(ganaderiaId)}/crotal-aleatorio`, { params: { prefijo } })
+      .then((r) => r.data.crotal),
+
   /** Sustituye el crotal (p. ej. provisional → oficial) dentro del plazo permitido */
   cambiarCrotal: (ganaderiaId: number, crotal: string, nuevoCrotal: string) =>
     apiClient
@@ -52,9 +58,10 @@ export const animalesApi = {
   listarHistorial: (ganaderiaId: number) =>
     apiClient.get<AnimalHistorial[]>(`${base(ganaderiaId)}/historial/`).then((r) => r.data),
 
-  eliminarHistorial: (ganaderiaId: number, crotal: string) =>
+  /** Deshace una baja concreta (por su id: un animal recomprado puede tener varias) */
+  eliminarHistorial: (ganaderiaId: number, historialId: number) =>
     apiClient
-      .delete<{ devuelto_al_censo: boolean }>(`${base(ganaderiaId)}/historial/${crotal}`)
+      .delete<{ devuelto_al_censo: boolean }>(`${base(ganaderiaId)}/historial/${historialId}`)
       .then((r) => r.data),
 
   // ── Nacimientos ───────────────────────────────────────────────────────

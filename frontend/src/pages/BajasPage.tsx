@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TrendingUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
+import { getEspecieConfig } from "@/lib/especieConfig";
 import { mensajeError } from "@/lib/errores";
 import { textoDeshacerSalida } from "@/lib/salidas";
 import { usePermisos } from "@/hooks/use-permisos";
@@ -69,6 +70,7 @@ function ModalRegistrarBaja({
   onRegistrada: () => void;
 }) {
   const [form, setForm] = useState<FormVenta>(FORM_INICIAL);
+  const cfg = getEspecieConfig(useGanaderiaStore((s) => s.ganaderiaActual)?.tipo);
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -205,7 +207,7 @@ function ModalRegistrarBaja({
                 <Label htmlFor="otro-nombre">Nombre *</Label>
                 <Input
                   id="otro-nombre"
-                  placeholder="Ej: Ternero de Romera, Novillo 2022…"
+                  placeholder={cfg.ejemplo_nombre_animal}
                   value={form.otro_nombre}
                   onChange={(e) => set("otro_nombre", e.target.value)}
                   autoFocus
@@ -344,13 +346,13 @@ export function BajasPage() {
   const { ganaderiaActual } = useGanaderiaStore();
   const { puedeEditar } = usePermisos();
   const [salidas, setSalidas] = useState<AnimalHistorial[]>([]);
-  const [destinoMap, setDestinoMap] = useState<Record<string, DestinoVenta>>({});
+  const [destinoMap, setDestinoMap] = useState<Record<number, DestinoVenta>>({});
   const [animales, setAnimales] = useState<Animal[]>([]);
   const [anio, setAnio] = useState(ANIO_ACTUAL);
   const [filtroMotivo, setFiltroMotivo] = useState<"todos" | MotivoSalida>("todos");
   const [loading, setLoading] = useState(true);
   const [modalAbierto, setModalAbierto] = useState(false);
-  const [eliminandoCrotal, setEliminandoCrotal] = useState<string | null>(null);
+  const [eliminandoId, setEliminandoId] = useState<number | null>(null);
   const { toast } = useToast();
 
   const cargarDatos = async () => {
@@ -363,8 +365,9 @@ export function BajasPage() {
         animalesApi.listarVentas(ganaderiaActual.id),
       ]);
       setSalidas(hist);
-      const dm: Record<string, DestinoVenta> = {};
-      ventas.forEach((v: Venta) => { dm[v.crotal_animal] = v.destino; });
+      // Por baja: un mismo animal puede haberse vendido varias veces
+      const dm: Record<number, DestinoVenta> = {};
+      ventas.forEach((v: Venta) => { if (v.historial_id !== null) dm[v.historial_id] = v.destino; });
       setDestinoMap(dm);
     } finally {
       setLoading(false);
@@ -378,23 +381,23 @@ export function BajasPage() {
     animalesApi.listar(ganaderiaActual.id).then(setAnimales);
   }, [ganaderiaActual]);
 
-  const eliminando = salidas.find((s) => s.crotal === eliminandoCrotal);
+  const eliminando = salidas.find((s) => s.id === eliminandoId);
 
   const handleEliminar = async () => {
-    if (!eliminandoCrotal || !ganaderiaActual) return;
+    if (eliminandoId === null || !ganaderiaActual) return;
     try {
-      const { devuelto_al_censo } = await animalesApi.eliminarHistorial(ganaderiaActual.id, eliminandoCrotal);
-      setSalidas((prev) => prev.filter((s) => s.crotal !== eliminandoCrotal));
+      const { devuelto_al_censo } = await animalesApi.eliminarHistorial(ganaderiaActual.id, eliminandoId);
+      setSalidas((prev) => prev.filter((s) => s.id !== eliminandoId));
       cargarDatos();
       animalesApi.listar(ganaderiaActual.id).then(setAnimales);
       toast({
         title: eliminando?.motivo_salida === "venta" ? "Venta deshecha" : "Salida deshecha",
-        description: devuelto_al_censo ? `${eliminando?.nombre ?? eliminandoCrotal} vuelve a estar en el censo.` : undefined,
+        description: devuelto_al_censo ? `${eliminando?.nombre ?? eliminando?.crotal} vuelve a estar en el censo.` : undefined,
       });
     } catch (err) {
       toast({ variant: "destructive", title: "No se pudo deshacer", description: mensajeError(err) });
     } finally {
-      setEliminandoCrotal(null);
+      setEliminandoId(null);
     }
   };
 
@@ -424,7 +427,7 @@ export function BajasPage() {
   // Texto del motivo: para ventas muestra solo destino (Carne/Vida), para el resto el motivo
   const motivoTexto = (s: AnimalHistorial): string => {
     if (s.motivo_salida === "venta") {
-      const dest = destinoMap[s.crotal];
+      const dest = destinoMap[s.id];
       if (dest === "vida") return "Vida";
       if (dest === "carne") return "Carne";
       return "Venta";
@@ -515,7 +518,7 @@ export function BajasPage() {
             </thead>
             <tbody className="divide-y">
               {paginar(salidasAnio, pagina).visibles.map((s) => (
-                <tr key={s.crotal} className="hover:bg-muted/20 transition-colors cursor-pointer"
+                <tr key={s.id} className="hover:bg-muted/20 transition-colors cursor-pointer"
                   onClick={() => navigate(`/animales/${s.crotal}`)}>
                   <td className="px-5 py-4 text-base text-foreground">
                     {new Date(s.fecha_salida).toLocaleDateString("es-ES")}
@@ -536,7 +539,7 @@ export function BajasPage() {
                   <td className="px-5 py-4 text-right">
                     {puedeEditar && (
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={(e) => { e.stopPropagation(); setEliminandoCrotal(s.crotal); }}>
+                        onClick={(e) => { e.stopPropagation(); setEliminandoId(s.id); }}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
@@ -550,14 +553,14 @@ export function BajasPage() {
 
       <Paginacion {...paginar(salidasAnio, pagina)} onCambiar={setPagina} />
 
-      <Dialog open={eliminandoCrotal !== null} onOpenChange={(o) => !o && setEliminandoCrotal(null)}>
+      <Dialog open={eliminandoId !== null} onOpenChange={(o) => !o && setEliminandoId(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{eliminando?.motivo_salida === "venta" ? "¿Deshacer esta venta?" : "¿Deshacer esta salida?"}</DialogTitle>
           </DialogHeader>
           {eliminando && <p className="text-sm text-muted-foreground">{textoDeshacerSalida(eliminando)}</p>}
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setEliminandoCrotal(null)}>Cancelar</Button>
+            <Button variant="outline" onClick={() => setEliminandoId(null)}>Cancelar</Button>
             <Button variant="destructive" onClick={handleEliminar}>Deshacer</Button>
           </DialogFooter>
         </DialogContent>
