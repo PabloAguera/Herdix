@@ -8,10 +8,15 @@ import { mensajeError } from "@/lib/errores";
 import { borrarInvitacionPendiente, leerInvitacionPendiente } from "@/lib/invitacionPendiente";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { AvisoConexion } from "./AvisoConexion";
+import { useConexionStore } from "@/stores/conexionStore";
+import { precargarGanaderia } from "@/lib/precarga";
 
 export function AppLayout() {
   const { isAuthenticated, token, fetchMe } = useAuthStore();
   const { fetchGanaderias } = useGanaderiaStore();
+  const gid = useGanaderiaStore((s) => s.ganaderiaActual?.id);
+  const sinConexion = useConexionStore((s) => s.sinConexion);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const { toast } = useToast();
@@ -53,6 +58,32 @@ export function AppLayout() {
     return () => document.removeEventListener("visibilitychange", alVolver);
   }, []);
 
+  // Modo sin conexión: con conexión, guarda en el dispositivo los datos de la ganadería
+  useEffect(() => {
+    if (gid && !sinConexion) void precargarGanaderia(gid);
+  }, [gid, sinConexion]);
+
+  // El navegador avisa al perder la conexión; al recuperarla se comprueba con una
+  // petición real (la red puede volver sin que se llegue al servidor)
+  useEffect(() => {
+    const alPerder = () => useConexionStore.getState().marcarSinConexion();
+    const alVolver = () => { authApi.me().catch(() => {}); };
+    window.addEventListener("offline", alPerder);
+    window.addEventListener("online", alVolver);
+    return () => {
+      window.removeEventListener("offline", alPerder);
+      window.removeEventListener("online", alVolver);
+    };
+  }, []);
+
+  // Sin conexión, prueba cada 30 s si ya se llega al servidor (con poca cobertura el
+  // navegador no siempre avisa)
+  useEffect(() => {
+    if (!sinConexion) return;
+    const id = window.setInterval(() => { authApi.me().catch(() => {}); }, 30000);
+    return () => window.clearInterval(id);
+  }, [sinConexion]);
+
   // Cierra el menú lateral (móvil) al cambiar de página
   useEffect(() => {
     setSidebarOpen(false);
@@ -69,6 +100,7 @@ export function AppLayout() {
         <TopBar onMenuClick={() => setSidebarOpen(true)} />
         <main className="flex-1 overflow-auto bg-background">
           <div className="min-h-full p-4 sm:p-6 lg:p-8">
+            <AvisoConexion />
             <Outlet />
           </div>
         </main>

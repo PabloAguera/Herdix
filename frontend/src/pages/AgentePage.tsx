@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useConexionStore } from "@/stores/conexionStore";
 import {
   Bot,
   Send,
@@ -193,12 +194,14 @@ export function AgentePage() {
 
   const mensajesActivos = conversacionVista ? conversacionVista.mensajes : mensajes;
   const modoLectura = conversacionVista !== null;
+  // El asistente necesita el servidor: sin conexión no se puede preguntar
+  const sinConexion = useConexionStore((s) => s.sinConexion);
 
   const volverAlChat = () => setConversacionVista(null);
 
   const enviar = async (texto?: string) => {
     const msg = (texto ?? input).trim();
-    if (!msg || !ganaderiaActual || cargando || modoLectura) return;
+    if (!msg || !ganaderiaActual || cargando || modoLectura || sinConexion) return;
 
     const historialPrevio: MensajeHistorial[] = mensajes.map((m) => ({
       role: m.role,
@@ -364,11 +367,16 @@ export function AgentePage() {
       {/* Input — solo en modo chat activo */}
       {!modoLectura && (
         <div className="border-t px-4 py-4">
+          {sinConexion && (
+            <p className="mx-auto mb-2 max-w-3xl text-center text-sm text-muted-foreground">
+              El asistente necesita conexión a internet. Mientras tanto puedes consultar los datos en cada página.
+            </p>
+          )}
           <div className="flex items-end gap-2 max-w-3xl mx-auto">
             <Button
               type="button"
               onClick={alternarDictado}
-              disabled={cargando || !microfonoSoportado}
+              disabled={cargando || !microfonoSoportado || sinConexion}
               variant={escuchando ? "destructive" : "outline"}
               size="icon"
               className={cn("shrink-0 h-11 w-11", escuchando && "animate-pulse")}
@@ -390,11 +398,11 @@ export function AgentePage() {
               placeholder="Escribe tu consulta… (Enter para enviar, Shift+Enter para nueva línea)"
               className="flex-1 min-h-[44px] max-h-36 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
               rows={1}
-              disabled={cargando}
+              disabled={cargando || sinConexion}
             />
             <Button
               onClick={() => enviar()}
-              disabled={!input.trim() || cargando}
+              disabled={!input.trim() || cargando || sinConexion}
               size="icon"
               className="shrink-0 h-11 w-11"
             >
