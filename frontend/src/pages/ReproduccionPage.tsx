@@ -5,6 +5,7 @@ import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
 import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
+import { RazaSelect } from "@/components/ui/RazaSelect";
 import { normalizarRaza } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { CrotalInput } from "@/components/ui/CrotalInput";
@@ -233,8 +234,8 @@ function ModalRegistrarPrenez({
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">Raza <span className="font-normal">(Opcional)</span></Label>
-                  <Input placeholder="Asturiana de los Valles" value={form.padre_ext_raza}
-                    onChange={(e) => set("padre_ext_raza", e.target.value)} />
+                  <RazaSelect tipo={tipoGanaderia} value={form.padre_ext_raza}
+                    onChange={(v) => set("padre_ext_raza", v)} />
                 </div>
               </div>
             )}
@@ -447,8 +448,8 @@ function ModalEditarPrenez({
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">Raza <span className="font-normal">(Opcional)</span></Label>
-                  <Input placeholder="Asturiana de los Valles" value={form.padre_ext_raza}
-                    onChange={(e) => set("padre_ext_raza", e.target.value)} />
+                  <RazaSelect tipo={tipoGanaderia} value={form.padre_ext_raza}
+                    onChange={(v) => set("padre_ext_raza", v)} />
                 </div>
               </div>
             )}

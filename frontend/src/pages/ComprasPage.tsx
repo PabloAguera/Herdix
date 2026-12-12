@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CrotalInput } from "@/components/ui/CrotalInput";
+import { RazaSelect } from "@/components/ui/RazaSelect";
 import { normalizarRaza } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { useToast } from "@/hooks/use-toast";
@@ -87,7 +88,7 @@ function ModalRegistrarCompra({
 
   useEffect(() => {
     if (open) {
-      setForm({ ...FORM_INICIAL, raza: cfg.raza_default });
+      setForm(FORM_INICIAL);
       setError("");
     }
   }, [open, tipoGanaderia]);
@@ -231,11 +232,11 @@ function ModalRegistrarCompra({
               <Label htmlFor="c-raza">
                 Raza <span className="font-normal text-muted-foreground">(Opcional)</span>
               </Label>
-              <Input
+              <RazaSelect
                 id="c-raza"
-                placeholder="Asturiana de los Valles"
+                tipo={tipoGanaderia}
                 value={form.raza}
-                onChange={(e) => set("raza", e.target.value)}
+                onChange={(v) => set("raza", v)}
               />
             </div>
           </div>

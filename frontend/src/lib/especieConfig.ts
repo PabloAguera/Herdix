@@ -17,8 +17,8 @@ export interface EspecieConfig {
   cria_fem_singular: string; // "ternera" | "potra"
   /** Etiqueta para padre externo en formularios */
   padre_ext_label: string; // "Toro externo" | "Semental externo"
-  /** Raza predeterminada en formularios (vacío = sin default) */
-  raza_default: string;
+  /** Razas del desplegable (se muestran en orden alfabético; al final va "Otra") */
+  razas: string[];
   /** Ejemplo de nombre para un animal que no está en el censo */
   ejemplo_nombre_animal: string;
 }
@@ -37,7 +37,17 @@ export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
     cria_plural: "terneros",
     cria_fem_singular: "ternera",
     padre_ext_label: "Toro externo",
-    raza_default: "",
+    razas: [
+      "Angus",
+      "Asturiana de las Montañas",
+      "Asturiana de los Valles",
+      "Avileña",
+      "Charolesa",
+      "Frisona",
+      "Limusina",
+      "Ratina",
+      "Rubia Gallega",
+    ],
     ejemplo_nombre_animal: "Ej: Ternero de Romera, Novillo 2022…",
   },
   equino: {
@@ -53,7 +63,24 @@ export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
     cria_plural: "potros",
     cria_fem_singular: "potra",
     padre_ext_label: "Semental externo",
-    raza_default: "Percherona",
+    razas: [
+      "Appaloosa",
+      "Árabe",
+      "Asturcón",
+      "Cuarto de Milla",
+      "Frisón",
+      "Hispano-Árabe",
+      "Hispano-Bretón",
+      "Jaca Navarra",
+      "Losino",
+      "Mallorquín",
+      "Marismeño",
+      "Menorquín",
+      "Pottoka",
+      "Pura Raza Española",
+      "Pura Raza Gallega",
+      "Pura Sangre Inglés",
+    ],
     ejemplo_nombre_animal: "Ej: Potro de Lucera, Potra 2022…",
   },
 };

@@ -7,6 +7,7 @@ import { usePermisos } from "@/hooks/use-permisos";
 import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
 import { animalesApi } from "@/api/animales";
 import { useToast } from "@/hooks/use-toast";
+import { RazaSelect } from "@/components/ui/RazaSelect";
 import { normalizarRaza } from "@/lib/utils";
 import type { Animal, Sexo, RolAnimal } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -162,6 +163,7 @@ function ModalAltaAnimal({
   onCreado: (animal: Animal) => void;
 }) {
   const [form, setForm] = useState<FormAnimal>(FORM_INICIAL);
+  const tipoGanaderia = useGanaderiaStore((s) => s.ganaderiaActual?.tipo);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -304,11 +306,11 @@ function ModalAltaAnimal({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="raza">Raza principal</Label>
-              <Input
+              <RazaSelect
                 id="raza"
-                placeholder="Asturiana de los Valles"
+                tipo={tipoGanaderia}
                 value={form.raza_principal}
-                onChange={(e) => set("raza_principal", e.target.value)}
+                onChange={(v) => set("raza_principal", v)}
               />
             </div>
           </div>
