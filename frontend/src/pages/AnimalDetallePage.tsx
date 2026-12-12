@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { CrotalInput } from "@/components/ui/CrotalInput";
 import type { TipoGanaderia } from "@/types";
 
+import { hoyISO } from "@/lib/fechas";
 // ─── Modal para poner / corregir el crotal ────────────────────────────────
 
 function ModalCrotal({
@@ -110,12 +111,15 @@ function ModalSalida({
 }) {
   const [motivo, setMotivo] = useState<MotivoSalida>("venta");
   const [destino, setDestino] = useState<DestinoVenta>("carne");
-  const [fecha, setFecha] = useState(new Date().toISOString().split("T")[0]);
+  const [fecha, setFecha] = useState(hoyISO());
   const [precio, setPrecio] = useState("");
   const [comprador, setComprador] = useState("");
   const [notas, setNotas] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+
+  // Al abrir, la fecha propuesta es la de hoy (aunque la ficha lleve tiempo abierta)
+  useEffect(() => { if (open) setFecha(hoyISO()); }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

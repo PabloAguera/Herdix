@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 
+import { hoyISO } from "@/lib/fechas";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
 
@@ -41,7 +42,7 @@ interface FormVenta {
   notas: string;
 }
 
-const FORM_INICIAL: FormVenta = {
+const formInicial = (): FormVenta => ({
   motivo: "venta",
   crotales: [],
   esOtro: false,
@@ -49,12 +50,12 @@ const FORM_INICIAL: FormVenta = {
   otro_nombre: "",
   otro_sexo: "hembra",
   otro_fecha_nac: "",
-  fecha_venta: new Date().toISOString().split("T")[0],
+  fecha_venta: hoyISO(),
   precio: "",
   destino: "carne",
   comprador: "",
   notas: "",
-};
+});
 
 function ModalRegistrarBaja({
   open,
@@ -69,7 +70,7 @@ function ModalRegistrarBaja({
   onClose: () => void;
   onRegistrada: () => void;
 }) {
-  const [form, setForm] = useState<FormVenta>(FORM_INICIAL);
+  const [form, setForm] = useState<FormVenta>(formInicial());
   const cfg = getEspecieConfig(useGanaderiaStore((s) => s.ganaderiaActual)?.tipo);
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -140,7 +141,7 @@ function ModalRegistrarBaja({
       }
 
       toast({ title: cantidad === 1 ? `${esVenta ? "Venta" : "Baja"} registrada` : `${cantidad} ${unidad} registradas` });
-      setForm(FORM_INICIAL);
+      setForm(formInicial());
       onRegistrada();
       onClose();
     } catch (e) {
@@ -151,7 +152,7 @@ function ModalRegistrarBaja({
   };
 
   useEffect(() => {
-    if (open) { setForm(FORM_INICIAL); setError(""); }
+    if (open) { setForm(formInicial()); setError(""); }
   }, [open]);
 
   return (

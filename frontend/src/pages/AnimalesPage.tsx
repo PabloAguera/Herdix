@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 
+import { hoyISO } from "@/lib/fechas";
 function DialogEliminar({ open, onCancel, onConfirm }: {
   open: boolean; onCancel: () => void; onConfirm: () => void;
 }) {
@@ -185,7 +186,7 @@ function ModalAltaAnimal({
     e.preventDefault();
     if (!form.crotal || !form.fecha_nacimiento) return;
 
-    const hoy = new Date().toISOString().split("T")[0];
+    const hoy = hoyISO();
     if (form.fecha_nacimiento > hoy) {
       toast({ variant: "destructive", title: "La fecha de nacimiento no puede ser futura." });
       return;

@@ -16,9 +16,9 @@ import { Label } from "@/components/ui/label";
 import { CrotalInput } from "@/components/ui/CrotalInput";
 import { RazaSelect } from "@/components/ui/RazaSelect";
 import { normalizarRaza } from "@/lib/utils";
-import { getEspecieConfig } from "@/lib/especieConfig";
 import { useToast } from "@/hooks/use-toast";
 
+import { hoyISO } from "@/lib/fechas";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
 
@@ -39,18 +39,18 @@ interface FormCompra {
   notas: string;
 }
 
-const FORM_INICIAL: FormCompra = {
+const formInicial = (): FormCompra => ({
   crotal: "",
   nombre: "",
   sexo: "hembra",
   rol: "recría",
   raza: "",
   fecha_nacimiento: "",
-  fecha_compra: new Date().toISOString().split("T")[0],
+  fecha_compra: hoyISO(),
   precio: "",
   vendedor: "",
   notas: "",
-};
+});
 
 function ModalRegistrarCompra({
   open,
@@ -65,7 +65,7 @@ function ModalRegistrarCompra({
   onClose: () => void;
   onRegistrada: () => void;
 }) {
-  const [form, setForm] = useState<FormCompra>(FORM_INICIAL);
+  const [form, setForm] = useState<FormCompra>(formInicial());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { toast } = useToast();
@@ -84,11 +84,9 @@ function ModalRegistrarCompra({
     }));
   };
 
-  const cfg = getEspecieConfig(tipoGanaderia);
-
   useEffect(() => {
     if (open) {
-      setForm(FORM_INICIAL);
+      setForm(formInicial());
       setError("");
     }
   }, [open, tipoGanaderia]);
@@ -98,7 +96,7 @@ function ModalRegistrarCompra({
     if (!form.fecha_compra) { setError("Indica la fecha de compra."); return; }
     if (!form.precio || isNaN(parseFloat(form.precio))) { setError("Indica un precio válido."); return; }
 
-    const hoy = new Date().toISOString().split("T")[0];
+    const hoy = hoyISO();
     if (form.fecha_nacimiento && form.fecha_nacimiento > hoy) {
       setError("La fecha de nacimiento no puede ser futura."); return;
     }

@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
+import { hoyISO } from "@/lib/fechas";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
 
@@ -38,11 +39,11 @@ interface FormNacimiento {
   notas: string;
 }
 
-const FORM_INICIAL: FormNacimiento = {
+const formInicial = (): FormNacimiento => ({
   crotal_pendiente: true,
   crotal_animal: "",
   sexo: "hembra",
-  fecha_exacta: new Date().toISOString().split("T")[0],
+  fecha_exacta: hoyISO(),
   crotal_madre: "",
   tipo_padre: "ganaderia",
   crotal_padre: "",
@@ -50,7 +51,7 @@ const FORM_INICIAL: FormNacimiento = {
   padre_ext_nombre: "",
   padre_ext_raza: "",
   notas: "",
-};
+});
 
 function animalLabel(a: Animal) {
   return a.nombre ? `${a.nombre} (${a.crotal})` : a.crotal;
@@ -75,7 +76,7 @@ function ModalNacimiento({
   tipoGanaderia: TipoGanaderia;
   onClose: () => void; onCreado: (n: Nacimiento) => void;
 }) {
-  const [form, setForm] = useState<FormNacimiento>(FORM_INICIAL);
+  const [form, setForm] = useState<FormNacimiento>(formInicial());
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -86,7 +87,7 @@ function ModalNacimiento({
   const madres = sortedByName(animales.filter((a) => a.rol === "madre"));
   const padresGanaderia = sortedByName(animales.filter((a) => a.rol === "padre"));
 
-  useEffect(() => { if (open) setForm(FORM_INICIAL); }, [open]);
+  useEffect(() => { if (open) setForm(formInicial()); }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +107,7 @@ function ModalNacimiento({
     }
 
     // Fecha de nacimiento no puede ser futura
-    const hoy = new Date().toISOString().split("T")[0];
+    const hoy = hoyISO();
     if (form.fecha_exacta > hoy) {
       toast({ variant: "destructive", title: "La fecha de nacimiento no puede ser futura." }); return;
     }
@@ -147,7 +148,7 @@ function ModalNacimiento({
       } else {
         toast({ title: `Nacimiento registrado — ${cfg.cria_singular} añadido al censo` });
       }
-      setForm(FORM_INICIAL);
+      setForm(formInicial());
     } catch (err: any) {
       toast({ variant: "destructive", title: "Error", description: err?.response?.data?.detail ?? "Inténtalo de nuevo" });
     } finally {

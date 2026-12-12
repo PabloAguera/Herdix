@@ -18,8 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
-const HOY = () => new Date().toISOString().split("T")[0];
 
+import { hoyISO } from "@/lib/fechas";
 /** Suma N meses a una fecha ISO, ajustando el día si el mes destino tiene menos días. */
 function sumarMeses(fechaIso: string, meses: number): Date {
   const d = new Date(fechaIso + "T00:00:00");
@@ -71,16 +71,16 @@ interface FormPrenez {
   notas: string;
 }
 
-const FORM_PRENEZ_INICIAL: FormPrenez = {
+const formPrenezInicial = (): FormPrenez => ({
   crotal_madre: "",
-  fecha_cubricion: HOY(),
+  fecha_cubricion: hoyISO(),
   tipo_padre: "ganaderia",
   crotal_padre: "",
   padre_ext_nombre: "",
   padre_ext_crotal: "",
   padre_ext_raza: "",
   notas: "",
-};
+});
 
 function ModalRegistrarPrenez({
   open, ganaderiaId, animales, yaRegistradas, gestacionMeses, tipoGanaderia, onClose, onRegistrada,
@@ -91,7 +91,7 @@ function ModalRegistrarPrenez({
   gestacionMeses: number; tipoGanaderia: TipoGanaderia;
   onClose: () => void; onRegistrada: (p: Prenez) => void;
 }) {
-  const [form, setForm] = useState<FormPrenez>(FORM_PRENEZ_INICIAL);
+  const [form, setForm] = useState<FormPrenez>(formPrenezInicial());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { toast } = useToast();
@@ -99,7 +99,7 @@ function ModalRegistrarPrenez({
   const set = <K extends keyof FormPrenez>(k: K, v: FormPrenez[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  useEffect(() => { if (open) { setForm(FORM_PRENEZ_INICIAL); setError(""); } }, [open]);
+  useEffect(() => { if (open) { setForm(formPrenezInicial()); setError(""); } }, [open]);
 
   // Las que ya tienen una preñez activa van al final y no se pueden elegir
   const madres = [...animales.filter((a) => a.rol === "madre")]
@@ -112,7 +112,7 @@ function ModalRegistrarPrenez({
     e.preventDefault();
     if (!form.crotal_madre) { setError("Selecciona la madre."); return; }
     if (!form.fecha_cubricion) { setError("Indica la fecha de cubrición."); return; }
-    if (form.fecha_cubricion > HOY()) { setError("La fecha de cubrición no puede ser futura."); return; }
+    if (form.fecha_cubricion > hoyISO()) { setError("La fecha de cubrición no puede ser futura."); return; }
 
     setLoading(true);
     setError("");
@@ -337,7 +337,7 @@ function ModalEditarPrenez({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.fecha_cubricion) { setError("Indica la fecha de cubrición."); return; }
-    if (form.fecha_cubricion > HOY()) { setError("La fecha de cubrición no puede ser futura."); return; }
+    if (form.fecha_cubricion > hoyISO()) { setError("La fecha de cubrición no puede ser futura."); return; }
 
     setLoading(true);
     setError("");
@@ -496,7 +496,7 @@ function ModalConfirmarParto({
   onClose: () => void;
   onConfirmado: () => void;
 }) {
-  const [form, setForm] = useState<FormParto>({ crotal_animal: "", sexo: "hembra", fecha_exacta: HOY() });
+  const [form, setForm] = useState<FormParto>({ crotal_animal: "", sexo: "hembra", fecha_exacta: hoyISO() });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { toast } = useToast();
@@ -505,7 +505,7 @@ function ModalConfirmarParto({
     setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
-    if (open) { setForm({ crotal_animal: "", sexo: "hembra", fecha_exacta: HOY() }); setError(""); }
+    if (open) { setForm({ crotal_animal: "", sexo: "hembra", fecha_exacta: hoyISO() }); setError(""); }
   }, [open]);
 
   if (!prenez) return null;

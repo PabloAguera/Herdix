@@ -17,9 +17,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+import { hoyISO } from "@/lib/fechas";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
-const HOY = () => new Date().toISOString().split("T")[0];
 
 const formatFecha = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("es-ES");
 const etiquetaAnimal = (v: Vacunacion) =>
@@ -38,7 +38,7 @@ function ModalVacunacion({
 }) {
   const [crotales, setCrotales] = useState<string[]>([]);
   const [vacuna, setVacuna] = useState("");
-  const [fecha, setFecha] = useState(HOY());
+  const [fecha, setFecha] = useState(hoyISO());
   const [sugerencias, setSugerencias] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +46,7 @@ function ModalVacunacion({
 
   useEffect(() => {
     if (!open) return;
-    setCrotales([]); setVacuna(""); setFecha(HOY()); setError("");
+    setCrotales([]); setVacuna(""); setFecha(hoyISO()); setError("");
     vacunacionesApi.sugerencias(ganaderiaId).then(setSugerencias).catch(() => setSugerencias([]));
   }, [open, ganaderiaId]);
 

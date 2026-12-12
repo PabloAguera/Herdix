@@ -16,10 +16,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+import { hoyISO } from "@/lib/fechas";
 type Pestana = "resumen" | CategoriaGasto;
 
 const ANIO_ACTUAL = new Date().getFullYear();
-const hoyISO = () => new Date().toISOString().split("T")[0];
 const formatFecha = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("es-ES");
 
 // ─── Formulario de alta / edición ─────────────────────────────────────────────

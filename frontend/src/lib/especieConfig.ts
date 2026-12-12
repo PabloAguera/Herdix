@@ -76,6 +76,7 @@ export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
       "Mallorquín",
       "Marismeño",
       "Menorquín",
+      "Percherón",
       "Pottoka",
       "Pura Raza Española",
       "Pura Raza Gallega",
