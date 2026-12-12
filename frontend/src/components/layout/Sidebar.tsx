@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard, Beef, Baby, TrendingUp, ShoppingCart, Settings, Heart, Bot, Wallet, Syringe, X,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEspecieConfig } from "@/lib/especieConfig";
@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 
 const navItems = [
   { to: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+  { to: "/calendario", label: "Calendario", icon: CalendarDays },
   { to: "/animales", label: "Animales", icon: Beef },
   { to: "/nacimientos", label: "Nacimientos", icon: Baby },
   { to: "/reproduccion", label: "Reproducción", icon: Heart },

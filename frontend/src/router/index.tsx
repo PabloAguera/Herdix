@@ -13,6 +13,7 @@ import { ReproduccionPage } from "@/pages/ReproduccionPage";
 import { AgentePage } from "@/pages/AgentePage";
 import { GastosPage } from "@/pages/GastosPage";
 import { VacunacionPage } from "@/pages/VacunacionPage";
+import { CalendarioPage } from "@/pages/CalendarioPage";
 import { OlvidePasswordPage } from "@/pages/OlvidePasswordPage";
 import { RestablecerPasswordPage } from "@/pages/RestablecerPasswordPage";
 import { VerificarEmailPage } from "@/pages/VerificarEmailPage";
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: "dashboard", element: <DashboardPage /> },
+      { path: "calendario", element: <CalendarioPage /> },
       { path: "animales", element: <AnimalesPage /> },
       { path: "animales/:crotal", element: <AnimalDetallePage /> },
       { path: "nacimientos", element: <NacimientosPage /> },
