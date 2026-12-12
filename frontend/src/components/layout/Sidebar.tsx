@@ -9,18 +9,19 @@ import { getEspecieConfig } from "@/lib/especieConfig";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { Separator } from "@/components/ui/separator";
 
-const navItems = [
+// `separado`: deja un pequeño hueco encima (Ajustes va aparte del resto)
+const navItems: { to: string; label: string; icon: typeof LayoutDashboard; separado?: boolean }[] = [
   { to: "/dashboard", label: "Inicio", icon: LayoutDashboard },
-  { to: "/calendario", label: "Calendario", icon: CalendarDays },
   { to: "/animales", label: "Animales", icon: Beef },
-  { to: "/nacimientos", label: "Nacimientos", icon: Baby },
   { to: "/reproduccion", label: "Reproducción", icon: Heart },
+  { to: "/nacimientos", label: "Nacimientos", icon: Baby },
   { to: "/vacunacion", label: "Vacunación", icon: Syringe },
   { to: "/bajas", label: "Bajas", icon: TrendingUp },
-  { to: "/compras", label: "Compras", icon: ShoppingCart },
   { to: "/gastos", label: "Gastos", icon: Wallet },
+  { to: "/compras", label: "Compras", icon: ShoppingCart },
+  { to: "/calendario", label: "Calendario", icon: CalendarDays },
   { to: "/agente", label: "Asistente IA", icon: Bot },
-  { to: "/ajustes", label: "Ajustes", icon: Settings },
+  { to: "/ajustes", label: "Ajustes", icon: Settings, separado: true },
 ];
 
 const CLAVE_PLEGADO = "herdly-menu-plegado";
@@ -142,8 +143,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             Gestión
           </p>
           <ul className="space-y-1">
-            {navItems.map(({ to, label, icon: Icon }) => (
-              <li key={to}>
+            {navItems.map(({ to, label, icon: Icon, separado }) => (
+              <li key={to} className={cn(separado && "mt-4 border-t pt-3")}>
                 <NavLink
                   to={to}
                   onClick={onClose}
