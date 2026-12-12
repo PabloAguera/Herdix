@@ -31,6 +31,7 @@ export async function precargarGanaderia(gid: number): Promise<void> {
     [`${g}/gastos/`],
     [`${g}/gastos/resumen`],
     [`${g}/usuarios`],
+    [`${g}/avisos/`],
   ];
   // Cada respuesta la guarda el interceptor de api/client.ts; los fallos no importan
   await Promise.allSettled(rutas.map(([url, params]) => apiClient.get(url, { params })));

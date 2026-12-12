@@ -39,6 +39,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Notificaciones push (public/push-sw.js)
+        importScripts: ["push-sw.js"],
         // Evita cachear las llamadas a la API: siempre deben ir a la red.
         runtimeCaching: [
           {

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Beef, Baby, TrendingUp, Wallet, ArrowRight,
-  ShoppingCart, Heart, AlertTriangle, CalendarClock,
+  ShoppingCart, Heart, AlertTriangle, CalendarClock, Bell, RotateCcw,
 } from "lucide-react";
+import { pushApi, type Aviso } from "@/api/push";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
@@ -35,6 +36,8 @@ export function DashboardPage() {
   const { puedeEditar } = usePermisos();
   const [stats, setStats] = useState<Stats | null>(null);
   const [partosProximos, setPartosProximos] = useState<Prenez[]>([]);
+  // Mismos avisos que se notifican por push (partos a 30/10/0 días, posibles celos…)
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [nombrePorCrotal, setNombrePorCrotal] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
@@ -49,6 +52,11 @@ export function DashboardPage() {
     let cancelado = false; // evita pintar datos de otra ganadería si se cambia a mitad de carga
 
     // Cada cifra sale de los mismos datos que su página, para que siempre coincidan
+    const cargarAvisos = () =>
+      pushApi.avisos(gid).then((a) => { if (!cancelado) setAvisos(a); }).catch(() => {});
+    setAvisos([]);
+    cargarAvisos();
+
     const cargar = () => Promise.all([
       animalesApi.listar(gid),
       animalesApi.listarNacimientos(gid, anioActual),
@@ -84,7 +92,7 @@ export function DashboardPage() {
     cargar();
 
     // Al volver a la app se actualiza sin parpadeo: otro miembro puede haber registrado algo
-    const alVolver = () => { if (document.visibilityState === "visible") cargar(); };
+    const alVolver = () => { if (document.visibilityState === "visible") { cargar(); cargarAvisos(); } };
     document.addEventListener("visibilitychange", alVolver);
     return () => {
       cancelado = true;
@@ -255,6 +263,30 @@ export function DashboardPage() {
             <ArrowRight className="h-4 w-4 shrink-0 mt-1 text-muted-foreground group-hover:translate-x-1 transition-transform" />
           </div>
         </Link>
+      )}
+
+      {/* Avisos de hoy (los mismos que llegan como notificación) */}
+      {avisos.length > 0 && (
+        <div className="rounded-xl border border-sky-300 bg-sky-50 px-5 py-4">
+          <p className="flex items-center gap-2 text-sm font-semibold text-sky-900">
+            <Bell className="h-4 w-4" />
+            {avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`}
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {avisos.map((a) => {
+              const Icono = a.tipo === "parto" ? CalendarClock : a.tipo === "fin_ciclo" ? RotateCcw : Heart;
+              return (
+                <li key={a.clave}>
+                  <Link to={a.url} className="group flex items-start gap-2 rounded-md px-1 py-0.5 text-sm text-sky-900 hover:bg-sky-100">
+                    <Icono className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+                    <span className="min-w-0 flex-1">{a.mensaje}</span>
+                    <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {loading ? (

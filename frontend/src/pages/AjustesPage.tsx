@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { Invitacion, Miembro, TipoGanaderia } from "@/types";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { mensajeError } from "@/lib/errores";
+import { NotificacionesCard } from "@/components/NotificacionesCard";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -671,9 +672,11 @@ function CambiarPasswordCard() {
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 export function AjustesPage() {
-  const { ganaderiaActual } = useGanaderiaStore();
+  const { ganaderiaActual, ganaderias } = useGanaderiaStore();
   const { esAdmin } = usePermisos();
   const { usuario } = useAuthStore();
+  // Los avisos push son para los administradores
+  const administraAlguna = ganaderias.some((g) => g.mi_rol === "admin");
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
@@ -690,6 +693,7 @@ export function AjustesPage() {
           Tu cuenta
         </h2>
         <CambiarPasswordCard />
+        {administraAlguna && <NotificacionesCard />}
       </section>
 
       {/* ── Crear ganadería ── */}

@@ -9,6 +9,7 @@ from app.models.gasto import Gasto
 from app.models.reproduccion import Prenez
 from app.models.vacunacion import Vacunacion
 from app.models.crotal_generado import CrotalGenerado
+from app.models.push import AvisoEnviado, PushSuscripcion
 
 __all__ = [
     "Usuario",
@@ -25,4 +26,6 @@ __all__ = [
     "Prenez",
     "Vacunacion",
     "CrotalGenerado",
+    "PushSuscripcion",
+    "AvisoEnviado",
 ]

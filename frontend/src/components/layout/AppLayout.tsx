@@ -11,6 +11,7 @@ import { TopBar } from "./TopBar";
 import { AvisoConexion } from "./AvisoConexion";
 import { useConexionStore } from "@/stores/conexionStore";
 import { precargarGanaderia } from "@/lib/precarga";
+import { sincronizarSuscripcion } from "@/lib/push";
 
 export function AppLayout() {
   const { isAuthenticated, token, fetchMe } = useAuthStore();
@@ -57,6 +58,11 @@ export function AppLayout() {
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
   }, []);
+
+  // Notificaciones: si este dispositivo las tiene activadas, que queden a nombre de este usuario
+  useEffect(() => {
+    if (token) void sincronizarSuscripcion();
+  }, [token]);
 
   // Modo sin conexión: con conexión, guarda en el dispositivo los datos de la ganadería
   useEffect(() => {

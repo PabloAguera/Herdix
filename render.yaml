@@ -34,6 +34,12 @@ services:
       # Se usa la API HTTP de Brevo porque Render (plan gratuito) bloquea SMTP.
       - key: BREVO_API_KEY
         sync: false
+      # Notificaciones push: generar con `python scripts/generar_claves_vapid.py`
+      # y pegarlas en el panel de Render. Sin ellas, las notificaciones no se envían.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
       # Remitente verificado en Brevo (Senders & IP → Senders)
       - key: EMAIL_REMITENTE
         sync: false

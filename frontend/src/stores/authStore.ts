@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import type { Usuario } from "@/types";
 import { authApi } from "@/api/auth";
 import { vaciar as vaciarDatosGuardados } from "@/lib/cacheOffline";
+import { olvidarDispositivo } from "@/lib/push";
 
 interface AuthState {
   usuario: Usuario | null;
@@ -42,6 +43,8 @@ export const useAuthStore = create<AuthState>()(
         localStorage.removeItem("access_token");
         // Los datos guardados para el modo sin conexión no deben quedar en el dispositivo
         void vaciarDatosGuardados();
+        // Este dispositivo deja de recibir los avisos de esta cuenta
+        void olvidarDispositivo();
         set({ token: null, usuario: null, isAuthenticated: false });
       },
 

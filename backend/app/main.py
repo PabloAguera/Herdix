@@ -7,7 +7,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.routers import auth, ganaderias, animales, ventas, compras, reproduccion, agente, gastos, vacunaciones
+from app.routers import auth, ganaderias, animales, ventas, compras, reproduccion, agente, gastos, vacunaciones, push
+from app.services.avisos import revisar_avisos_periodicamente
+from app.services.push import push_configurado
 from app.services.email import comprobar_clave_brevo
 
 # Sin esto, los avisos de la app (p. ej. clave de Brevo inválida) no salen en los logs de Render
@@ -32,6 +34,9 @@ async def lifespan(_: FastAPI):
     # En segundo plano para no retrasar el arranque (Render espera a /health)
     parar = threading.Event()
     threading.Thread(target=_comprobar_brevo_periodicamente, args=(parar,), daemon=True).start()
+    # Avisos push (partos, celos): solo si están configuradas las claves VAPID
+    if push_configurado():
+        threading.Thread(target=revisar_avisos_periodicamente, args=(parar,), daemon=True).start()
     yield
     parar.set()
 
@@ -77,6 +82,8 @@ app.include_router(gastos.router)
 app.include_router(vacunaciones.router)
 app.include_router(reproduccion.router)
 app.include_router(agente.router)
+app.include_router(push.router)
+app.include_router(push.avisos_router)
 
 
 @app.get("/health", tags=["sistema"])

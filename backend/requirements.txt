@@ -26,3 +26,4 @@ pytest-cov==6.0.0
 # Utils
 httpx==0.28.1  # llamadas HTTP (envío de correos con Brevo; también lo usa TestClient)
 openai>=1.0.0
+pywebpush==2.5.0  # notificaciones push (Web Push / VAPID)

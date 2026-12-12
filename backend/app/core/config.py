@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     EMAIL_REMITENTE: str = ""
     EMAIL_REMITENTE_NOMBRE: str = "Herdix"
 
+    # Notificaciones push (Web Push con claves VAPID). Se generan con
+    # scripts/generar_claves_vapid.py. Si faltan, las notificaciones quedan desactivadas.
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    # Contacto que exige el protocolo (los servicios de push lo usan si hay problemas)
+    VAPID_EMAIL: str = ""
+
     # Caducidad de los enlaces enviados por correo
     VERIFICACION_EMAIL_HORAS: int = 48
     RESET_PASSWORD_MINUTOS: int = 30
