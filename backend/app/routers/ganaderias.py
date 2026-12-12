@@ -22,7 +22,28 @@ def crear_ganaderia(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Crea una nueva ganadería. El creador queda como admin automáticamente."""
+    """
+    Crea una nueva ganadería. El creador queda como admin automáticamente.
+    Cada usuario puede administrar una sola ganadería por especie (una de bovino y una
+    de equino). En otras puede estar sin límite como colaborador o de solo lectura.
+    """
+    ya_admin = (
+        db.query(Ganaderia)
+        .join(GanaderiaUsuario, GanaderiaUsuario.ganaderia_id == Ganaderia.id)
+        .filter(
+            GanaderiaUsuario.usuario_id == current_user.id,
+            GanaderiaUsuario.rol == RolUsuario.admin,
+            Ganaderia.tipo == body.tipo,
+        )
+        .first()
+    )
+    if ya_admin:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Ya administras una ganadería de {body.tipo.value}: «{ya_admin.nombre}». "
+                   "Solo puedes administrar una por especie.",
+        )
+
     ganaderia = Ganaderia(nombre=body.nombre, tipo=body.tipo, created_by=current_user.id)
     db.add(ganaderia)
     db.flush()  # Para obtener el ID antes del commit

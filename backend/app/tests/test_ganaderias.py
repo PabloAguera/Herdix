@@ -62,3 +62,35 @@ def test_acceso_denegado_sin_pertenencia(client, ganaderia, bandeja):
 
     resp = client.get(f"/ganaderias/{ganaderia['id']}", headers=headers_otro)
     assert resp.status_code == 403
+
+
+# ─── Una ganadería administrada por especie ────────────────────────────────
+
+def test_solo_se_administra_una_ganaderia_por_especie(client, usuario_y_token):
+    headers = usuario_y_token[2]
+    assert client.post("/ganaderias/", json={"nombre": "Vacas", "tipo": "bovino"}, headers=headers).status_code == 201
+    resp = client.post("/ganaderias/", json={"nombre": "Más vacas", "tipo": "bovino"}, headers=headers)
+    assert resp.status_code == 409 and "Vacas" in resp.json()["detail"]
+    # De la otra especie sí
+    assert client.post("/ganaderias/", json={"nombre": "Caballos", "tipo": "equino"}, headers=headers).status_code == 201
+    assert client.post("/ganaderias/", json={"nombre": "Más caballos", "tipo": "equino"},
+                       headers=headers).status_code == 409
+
+
+def test_se_puede_ser_miembro_de_otras_de_la_misma_especie(client, usuario_y_token, bandeja):
+    """El admin de una ganadería de bovino puede unirse por invitación a otras de bovino."""
+    from app.tests.test_roles import _nuevo_usuario
+    headers = usuario_y_token[2]
+    assert client.post("/ganaderias/", json={"nombre": "Mía", "tipo": "bovino"}, headers=headers).status_code == 201
+
+    _, headers_otro = _nuevo_usuario(client, bandeja)
+    otra = client.post("/ganaderias/", json={"nombre": "Del vecino", "tipo": "bovino"}, headers=headers_otro).json()
+    inv = client.post(f"/ganaderias/{otra['id']}/invitaciones", headers=headers_otro).json()
+    assert client.post("/auth/invitacion/usar", json={"token": inv["token"]}, headers=headers).status_code == 200
+
+    roles = {g["nombre"]: g["mi_rol"] for g in client.get("/ganaderias/", headers=headers).json()}
+    assert roles == {"Mía": "admin", "Del vecino": "lector"}
+    # Subirle a colaborador también está permitido
+    yo = client.get("/auth/me", headers=headers).json()["id"]
+    assert client.patch(f"/ganaderias/{otra['id']}/usuarios/{yo}", json={"rol": "colaborador"},
+                        headers=headers_otro).status_code == 200

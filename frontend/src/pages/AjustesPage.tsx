@@ -41,9 +41,17 @@ const TIPOS_GANADERIA: { value: TipoGanaderia; label: string; icono: string; des
 ];
 
 function CrearGanaderiaCard() {
-  const { fetchGanaderias, seleccionarGanaderia } = useGanaderiaStore();
+  const { ganaderias, fetchGanaderias, seleccionarGanaderia } = useGanaderiaStore();
+  // Solo se puede administrar una ganadería por especie
+  const administrada = (t: TipoGanaderia) => ganaderias.find((g) => g.mi_rol === "admin" && g.tipo === t);
+  const libres = TIPOS_GANADERIA.filter((t) => !administrada(t.value));
   const [nombre, setNombre] = useState("");
   const [tipo, setTipo] = useState<TipoGanaderia>("bovino");
+  // Si la especie elegida ya está ocupada (p. ej. al cargar), pasa a la primera libre
+  useEffect(() => {
+    if (administrada(tipo) && libres.length > 0) setTipo(libres[0].value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ganaderias]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -72,32 +80,47 @@ function CrearGanaderiaCard() {
         <CardTitle className="text-base">Nueva ganadería</CardTitle>
         <CardDescription>
           Crea una ganadería y conviértete en su administrador automáticamente.
+          Puedes administrar una por especie.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {libres.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Ya administras una ganadería de cada especie. Solo se puede administrar una por especie,
+            pero puedes unirte a otras como colaborador o de solo lectura con un enlace de invitación.
+          </p>
+        ) : (<>
         {/* Tipo de ganado */}
         <div className="space-y-1.5">
           <Label>Tipo de ganado</Label>
           <div className="grid grid-cols-2 gap-2">
-            {TIPOS_GANADERIA.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setTipo(t.value)}
-                className={[
-                  "flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors",
-                  tipo === t.value
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-border hover:bg-muted/50",
-                ].join(" ")}
-              >
-                <span className="text-2xl">{t.icono}</span>
-                <div>
-                  <p className="text-sm font-semibold">{t.label}</p>
-                  <p className="text-xs text-muted-foreground">{t.descripcion}</p>
-                </div>
-              </button>
-            ))}
+            {TIPOS_GANADERIA.map((t) => {
+              const ocupada = administrada(t.value);
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setTipo(t.value)}
+                  disabled={!!ocupada}
+                  className={[
+                    "flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors",
+                    ocupada
+                      ? "border-border opacity-50 cursor-not-allowed"
+                      : tipo === t.value
+                        ? "border-primary bg-primary/5 ring-1 ring-primary"
+                        : "border-border hover:bg-muted/50",
+                  ].join(" ")}
+                >
+                  <span className="text-2xl">{t.icono}</span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">{t.label}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {ocupada ? `Ya administras «${ocupada.nombre}»` : t.descripcion}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -120,6 +143,7 @@ function CrearGanaderiaCard() {
           </div>
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
+        </>)}
         {success && <p className="text-sm text-green-600">{success}</p>}
       </CardContent>
     </Card>

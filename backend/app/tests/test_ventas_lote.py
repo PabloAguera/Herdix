@@ -75,7 +75,7 @@ def test_fecha_anterior_a_un_nacimiento_no_vende_ninguno(client, lote):
 
 def test_no_se_venden_animales_de_otra_ganaderia(client, lote):
     _, headers, crotales = lote
-    otra = client.post("/ganaderias/", json={"nombre": "Otra"}, headers=headers).json()["id"]
+    otra = client.post("/ganaderias/", json={"nombre": "Otra", "tipo": "equino"}, headers=headers).json()["id"]
     resp = _vender(client, (f"/ganaderias/{otra}", headers, []), crotales[:1])
     assert resp.status_code == 404
     assert set(crotales) == _estado(client, lote)[0]
