@@ -440,7 +440,7 @@ export function BajasPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Bajas</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Bajas</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {salidasAnio.length} {salidasAnio.length === 1 ? "baja" : "bajas"} en {anio} · ventas, muertes y otras salidas
           </p>

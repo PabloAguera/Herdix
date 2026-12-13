@@ -275,7 +275,7 @@ function Seccion({ titulo, icono, children }: {
   titulo: string; icono: React.ReactNode; children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+    <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
       <div className="flex items-center gap-2 px-6 py-4 bg-primary/5 border-b border-primary/10">
         <span className="text-primary">{icono}</span>
         <h2 className="font-semibold text-base">{titulo}</h2>

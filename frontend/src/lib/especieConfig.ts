@@ -1,8 +1,13 @@
+import type { ComponentType, SVGProps } from "react";
 import type { TipoGanaderia } from "@/types";
+import { IconoCaballo, IconoNacimientoCaballo, IconoNacimientoVaca, IconoVaca } from "@/components/icons/IconosEspecies";
 
 export interface EspecieConfig {
   label: string;
-  icono: string;
+  /** Icono de línea de la especie (vaca o caballo) */
+  Icono: ComponentType<SVGProps<SVGSVGElement>>;
+  /** Icono de Nacimientos: el mismo animal con un «+» */
+  IconoNacimiento: ComponentType<SVGProps<SVGSVGElement>>;
   gestacion_meses: number;
   /** Regex que valida la parte numérica del crotal (sin prefijo) */
   crotal_regex: RegExp;
@@ -26,7 +31,8 @@ export interface EspecieConfig {
 export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
   bovino: {
     label: "Bovino",
-    icono: "🐄",
+    Icono: IconoVaca,
+    IconoNacimiento: IconoNacimientoVaca,
     gestacion_meses: 9,
     crotal_regex: /^\d{2}(0[1-9]|1[0-9])\d{8}$/,
     crotal_placeholder: "120456789012",
@@ -52,7 +58,8 @@ export const ESPECIE_CONFIG: Record<TipoGanaderia, EspecieConfig> = {
   },
   equino: {
     label: "Equino",
-    icono: "🐴",
+    Icono: IconoCaballo,
+    IconoNacimiento: IconoNacimientoCaballo,
     gestacion_meses: 11,
     crotal_regex: /^\d{15}$/,
     crotal_placeholder: "724000000000000",

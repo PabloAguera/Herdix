@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Baby, Loader2, Trash2 } from "lucide-react";
+import { Plus, Loader2, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 import { hoyISO } from "@/lib/fechas";
+import { IconoNacimiento } from "@/components/icons/IconoNacimiento";
 const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
 
@@ -360,7 +361,7 @@ export function NacimientosPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Nacimientos</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Nacimientos</h1>
           <p className="text-sm text-muted-foreground mt-1">{nacimientos.length} registros en {anio}</p>
         </div>
         <div className="flex gap-2">
@@ -385,7 +386,7 @@ export function NacimientosPage() {
         </div>
       ) : nacimientos.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
-          <Baby className="h-10 w-10 opacity-30" />
+          <IconoNacimiento className="h-10 w-10 opacity-30" />
           <p className="font-medium">No hay nacimientos registrados en {anio}</p>
           {puedeEditar && (
             <Button variant="outline" size="sm" onClick={() => setModalAbierto(true)}>Registrar el primero</Button>

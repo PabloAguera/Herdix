@@ -138,7 +138,7 @@ export function PapeleraCard({ recargar }: { recargar: number }) {
         <CardContent className="divide-y p-0">
           {items.map((g) => (
             <div key={g.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-              <span className="text-2xl">{getEspecieConfig(g.tipo).icono}</span>
+              {(() => { const I = getEspecieConfig(g.tipo).Icono; return <I className="h-7 w-7 shrink-0 text-muted-foreground" />; })()}
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{g.nombre}</p>
                 <p className="text-xs text-muted-foreground">

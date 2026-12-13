@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon-32x32.png", "apple-touch-icon.png"],
+      includeAssets: ["favicon-32x32.png", "apple-touch-icon.png", "logo.png", "emblema.png"],
       manifest: {
         name: "Herdix - Gestión Ganadera",
         short_name: "Herdix",
@@ -17,8 +17,8 @@ export default defineConfig({
         lang: "es",
         start_url: "/",
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#2f5233",
+        background_color: "#F9F7EF",
+        theme_color: "#2F5038",
         icons: [
           {
             src: "/pwa-192x192.png",
@@ -41,6 +41,8 @@ export default defineConfig({
       workbox: {
         // Notificaciones push (public/push-sw.js)
         importScripts: ["push-sw.js"],
+        // Las fuentes también, para que sin conexión la app se vea igual
+        globPatterns: ["**/*.{js,css,html,woff2}"],
         // Evita cachear las llamadas a la API: siempre deben ir a la red.
         runtimeCaching: [
           {

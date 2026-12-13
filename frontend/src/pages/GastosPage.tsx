@@ -519,7 +519,7 @@ export function GastosPage() {
       {/* Cabecera */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Gastos</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Gastos</h1>
           <p className="mt-1 text-sm text-muted-foreground">Alimentación, veterinario, fincas y otros gastos</p>
         </div>
         <div className="flex items-center gap-2">

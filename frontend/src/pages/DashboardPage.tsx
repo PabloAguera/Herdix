@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Beef, Baby, TrendingUp, ArrowRight,
-  Heart, AlertTriangle, CalendarClock, Bell, RotateCcw,
-} from "lucide-react";
+import { TrendingUp, ArrowRight, Dna, CalendarClock, Bell, RotateCcw, CheckCircle2 } from "lucide-react";
+import { getEspecieConfig } from "@/lib/especieConfig";
+import { IconoVaca } from "@/components/icons/IconosEspecies";
 import { pushApi, type Aviso } from "@/api/push";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
@@ -11,6 +10,12 @@ import { animalesApi } from "@/api/animales";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Animal, AnimalHistorial, Prenez } from "@/types";
+import { IconoNacimiento } from "@/components/icons/IconoNacimiento";
+
+type Nivel = "urgente" | "atencion" | "info";
+// Solo tres colores con significado: rojo = urgente, ámbar = atención, verde = información
+const PUNTO: Record<Nivel, string> = { urgente: "bg-destructive", atencion: "bg-amber-500", info: "bg-primary/70" };
+const ETIQUETA: Record<Nivel, string> = { urgente: "text-destructive", atencion: "text-amber-700", info: "text-muted-foreground" };
 
 interface Stats {
   totalAnimales: number;
@@ -103,7 +108,7 @@ export function DashboardPage() {
   if (!ganaderiaActual) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-        <div className="text-6xl">🐄</div>
+        <IconoVaca className="h-16 w-16 text-primary" />
         <h2 className="text-2xl font-bold">Sin ganadería</h2>
         <p className="text-muted-foreground">Aún no tienes ninguna ganadería registrada.</p>
         <Button asChild size="lg" className="mt-2">
@@ -113,14 +118,31 @@ export function DashboardPage() {
     );
   }
 
+  // Partos de los próximos 10 días + avisos de hoy, ordenados por urgencia
+  type Pendiente = { clave: string; texto: string; etiqueta?: string; nivel: Nivel; url: string; Icono: typeof Bell; orden: number };
+  const pendientes: Pendiente[] = [
+    ...partosProximos.map((p): Pendiente => {
+      const dias = diasParaParto(p.fecha_esperada_parto!);
+      const nombre = nombrePorCrotal[p.crotal_madre] ?? p.crotal_madre;
+      return {
+        clave: `parto-${p.id}`, texto: `Parto de ${nombre}`, url: "/reproduccion", Icono: CalendarClock,
+        nivel: dias <= 3 ? "urgente" : "atencion", orden: dias,
+        etiqueta: dias < 0 ? `${Math.abs(dias)} ${Math.abs(dias) === 1 ? "día" : "días"} de retraso`
+          : dias === 0 ? "hoy" : `en ${dias} ${dias === 1 ? "día" : "días"}`,
+      };
+    }),
+    ...avisos.map((a): Pendiente => ({
+      clave: a.clave, texto: a.mensaje, url: a.url, nivel: "info", orden: 100 + a.dias,
+      Icono: a.tipo === "parto" ? CalendarClock : a.tipo === "fin_ciclo" ? RotateCcw : Dna,
+    })),
+  ].sort((a, b) => a.orden - b.orden);
+
   const statCards = stats ? [
     {
       label: "Animales en censo",
       value: stats.totalAnimales.toString(),
       sub: `${stats.hembras} hembras · ${stats.machos} machos`,
-      icon: Beef,
-      iconBg: "bg-green-100 text-green-700",
-      accent: "border-t-4 border-t-green-500 hover:border-green-300",
+      icon: getEspecieConfig(ganaderiaActual.tipo).Icono,
       to: "/animales",
       accion: "Ver animales",
     },
@@ -128,9 +150,7 @@ export function DashboardPage() {
       label: `Nacimientos ${anioActual}`,
       value: stats.nacimientosAnio.toString(),
       sub: "este año",
-      icon: Baby,
-      iconBg: "bg-blue-100 text-blue-700",
-      accent: "border-t-4 border-t-blue-500 hover:border-blue-300",
+      icon: IconoNacimiento,
       to: "/nacimientos",
       accion: puedeEditar ? "Registrar nacimiento" : "Ver nacimientos",
     },
@@ -138,9 +158,7 @@ export function DashboardPage() {
       label: "Preñeces activas",
       value: stats.prenyecesActivas.toString(),
       sub: "pendientes de parto",
-      icon: Heart,
-      iconBg: "bg-pink-100 text-pink-700",
-      accent: "border-t-4 border-t-pink-500 hover:border-pink-300",
+      icon: Dna,
       to: "/reproduccion",
       accion: puedeEditar ? "Gestionar preñeces" : "Ver preñeces",
     },
@@ -151,8 +169,6 @@ export function DashboardPage() {
         ? "este año"
         : `${stats.ventasAnio} ${stats.ventasAnio === 1 ? "venta" : "ventas"} · ${stats.otrasSalidasAnio} por otros motivos`,
       icon: TrendingUp,
-      iconBg: "bg-amber-100 text-amber-700",
-      accent: "border-t-4 border-t-amber-500 hover:border-amber-300",
       to: "/bajas",
       accion: puedeEditar ? "Registrar baja" : "Ver bajas",
     },
@@ -162,87 +178,35 @@ export function DashboardPage() {
     <div className="flex h-full flex-col gap-6">
       {/* Cabecera */}
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">{ganaderiaActual.nombre}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{ganaderiaActual.nombre}</h1>
         <p className="text-muted-foreground mt-1">Resumen general · {anioActual}</p>
       </div>
 
-      {/* Alerta de partos próximos */}
-      {!loading && partosProximos.length > 0 && (
-        <Link to="/reproduccion" className="block group">
-          <div className={cn(
-            "flex items-start gap-4 rounded-xl border px-5 py-4 transition-all",
-            partosProximos.some(p => diasParaParto(p.fecha_esperada_parto!) <= 3)
-              ? "border-red-300 bg-red-50 hover:bg-red-100"
-              : "border-amber-300 bg-amber-50 hover:bg-amber-100"
-          )}>
-            <div className={cn(
-              "rounded-full p-2 shrink-0 mt-0.5",
-              partosProximos.some(p => diasParaParto(p.fecha_esperada_parto!) <= 3)
-                ? "bg-red-100 text-red-600"
-                : "bg-amber-100 text-amber-600"
-            )}>
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className={cn(
-                "font-semibold text-sm",
-                partosProximos.some(p => diasParaParto(p.fecha_esperada_parto!) <= 3)
-                  ? "text-red-800"
-                  : "text-amber-800"
-              )}>
-                {partosProximos.length === 1
-                  ? `1 parto esperado en los próximos 10 días`
-                  : `${partosProximos.length} partos esperados en los próximos 10 días`}
-              </p>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                {partosProximos.map((p) => {
-                  const dias = diasParaParto(p.fecha_esperada_parto!);
-                  return (
-                    <span key={p.id} className={cn(
-                      "text-xs flex items-center gap-1",
-                      dias <= 3 ? "text-red-700" : "text-amber-700"
-                    )}>
-                      <CalendarClock className="h-3 w-3" />
-                      {nombrePorCrotal[p.crotal_madre]
-                        ? <><strong>{nombrePorCrotal[p.crotal_madre]}</strong> ({p.crotal_madre})</>
-                        : p.crotal_madre}
-                      {" — "}
-                      {dias < 0
-                        ? `con ${Math.abs(dias)} días de retraso`
-                        : dias === 0
-                        ? "¡hoy!"
-                        : `en ${dias} día${dias === 1 ? "" : "s"}`}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-            <ArrowRight className="h-4 w-4 shrink-0 mt-1 text-muted-foreground group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-      )}
-
-      {/* Avisos de hoy (los mismos que llegan como notificación) */}
-      {avisos.length > 0 && (
-        <div className="rounded-xl border border-sky-300 bg-sky-50 px-5 py-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-sky-900">
-            <Bell className="h-4 w-4" />
-            {avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`}
+      {/* Hoy en tu ganadería: partos próximos y avisos en una sola lista, por urgencia */}
+      {!loading && (
+        <div className="rounded-xl border bg-card px-5 py-4 shadow-sm">
+          <p className="flex items-center gap-2 text-sm font-semibold text-primary">
+            <Bell className="h-4 w-4" /> Hoy en tu ganadería
           </p>
-          <ul className="mt-2 space-y-1.5">
-            {avisos.map((a) => {
-              const Icono = a.tipo === "parto" ? CalendarClock : a.tipo === "fin_ciclo" ? RotateCcw : Heart;
-              return (
-                <li key={a.clave}>
-                  <Link to={a.url} className="group flex items-start gap-2 rounded-md px-1 py-0.5 text-sm text-sky-900 hover:bg-sky-100">
-                    <Icono className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
-                    <span className="min-w-0 flex-1">{a.mensaje}</span>
-                    <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700 opacity-0 transition-opacity group-hover:opacity-100" />
+          {pendientes.length === 0 ? (
+            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+              <CheckCircle2 className="h-4 w-4 text-primary" /> Todo al día: no hay partos próximos ni avisos para hoy.
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y">
+              {pendientes.map((p) => (
+                <li key={p.clave}>
+                  <Link to={p.url} className="group flex items-center gap-3 rounded-md py-2.5 text-sm hover:bg-muted/50">
+                    <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", PUNTO[p.nivel])} aria-hidden="true" />
+                    <p.Icono className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">{p.texto}</span>
+                    {p.etiqueta && <span className={cn("shrink-0 text-xs font-medium", ETIQUETA[p.nivel])}>{p.etiqueta}</span>}
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                   </Link>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -259,20 +223,20 @@ export function DashboardPage() {
         <>
           {/* Tarjetas de estadísticas */}
           <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-            {statCards.map(({ label, value, sub, icon: Icon, iconBg, accent, to, accion }) => (
+            {statCards.map(({ label, value, sub, icon: Icon, to, accion }) => (
               <Link
                 key={label}
                 to={to}
-                className={`group rounded-xl border bg-white shadow-sm flex flex-col justify-between p-6 transition-all hover:shadow-md ${accent}`}
+                className="group flex flex-col justify-between rounded-xl border bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-md"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <span className="text-sm font-semibold text-muted-foreground leading-tight">{label}</span>
-                  <div className={`rounded-xl p-2.5 shrink-0 ${iconBg}`}>
+                  <span className="text-sm font-medium text-muted-foreground leading-tight">{label}</span>
+                  <div className="shrink-0 rounded-xl bg-secondary p-2.5 text-primary">
                     <Icon className="h-5 w-5" />
                   </div>
                 </div>
                 <div className="mt-4">
-                  <div className="text-4xl font-bold tracking-tight leading-none">{value}</div>
+                  <div className="font-display text-4xl font-semibold leading-none tracking-tight text-primary tabular-nums">{value}</div>
                   <p className="text-xs text-muted-foreground mt-2">{sub}</p>
                 </div>
                 <div className="mt-4 flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">

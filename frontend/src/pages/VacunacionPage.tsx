@@ -156,7 +156,7 @@ export function VacunacionPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Vacunación</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Vacunación</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {registros.length} {registros.length === 1 ? "registro" : "registros"} en {anio}
           </p>

@@ -462,7 +462,7 @@ export function AnimalesPage() {
       {/* Cabecera */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Animales</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Animales</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {animales.length} animales en censo
           </p>

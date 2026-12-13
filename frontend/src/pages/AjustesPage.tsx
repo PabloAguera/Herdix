@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { Invitacion, Miembro, TipoGanaderia } from "@/types";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { mensajeError } from "@/lib/errores";
+import { getEspecieConfig } from "@/lib/especieConfig";
 import { NotificacionesCard } from "@/components/NotificacionesCard";
 import { EliminarGanaderiaCard, PapeleraCard } from "@/components/PapeleraGanaderias";
 
@@ -37,9 +38,9 @@ function formatDate(iso: string) {
 
 // ─── Sub-sección: Crear ganadería ────────────────────────────────────────────
 
-const TIPOS_GANADERIA: { value: TipoGanaderia; label: string; icono: string; descripcion: string }[] = [
-  { value: "bovino", label: "Bovino", icono: "🐄", descripcion: "Vacuno, carne y leche" },
-  { value: "equino", label: "Equino", icono: "🐴", descripcion: "Caballos, yeguas, potros" },
+const TIPOS_GANADERIA: { value: TipoGanaderia; label: string; descripcion: string }[] = [
+  { value: "bovino", label: "Bovino", descripcion: "Vacuno, carne y leche" },
+  { value: "equino", label: "Equino", descripcion: "Caballos, yeguas, potros" },
 ];
 
 function CrearGanaderiaCard() {
@@ -113,7 +114,7 @@ function CrearGanaderiaCard() {
                         : "border-border hover:bg-muted/50",
                   ].join(" ")}
                 >
-                  <span className="text-2xl">{t.icono}</span>
+                  {(() => { const I = getEspecieConfig(t.value).Icono; return <I className="h-7 w-7 shrink-0 text-primary" />; })()}
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">{t.label}</p>
                     <p className="text-xs text-muted-foreground">
@@ -684,7 +685,7 @@ export function AjustesPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <div>
-        <h1 className="text-2xl font-bold">Ajustes</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Ajustes</h1>
         <p className="text-muted-foreground text-sm">
           Gestiona tu cuenta, tus ganaderías y accesos.
         </p>

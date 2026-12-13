@@ -1,8 +1,9 @@
+import type { ComponentType } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Baby, CalendarClock, ChevronLeft, ChevronRight, Heart, Loader2, ShoppingCart, Syringe,
-  TrendingUp, Wallet, type LucideIcon,
+  CalendarClock, ChevronLeft, ChevronRight, Dna, Loader2, ShoppingCart, Syringe,
+  TrendingUp, Wallet,
 } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { animalesApi } from "@/api/animales";
@@ -14,6 +15,7 @@ import { desdeISO, fechaISO, hoyISO, inicioSemana, sumarDias } from "@/lib/fecha
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { IconoNacimiento } from "@/components/icons/IconoNacimiento";
 
 // ─── Tipos de evento ──────────────────────────────────────────────────────────
 
@@ -28,14 +30,14 @@ interface Evento {
   enlace?: string;
 }
 
-const TIPOS: Record<TipoEvento, { label: string; icono: LucideIcon; punto: string; chip: string }> = {
-  parto_previsto: { label: "Partos previstos", icono: CalendarClock, punto: "bg-emerald-500", chip: "border-emerald-300 bg-emerald-50 text-emerald-800" },
-  nacimiento:     { label: "Nacimientos", icono: Baby, punto: "bg-pink-500", chip: "border-pink-200 bg-pink-50 text-pink-800" },
-  cubricion:      { label: "Cubriciones", icono: Heart, punto: "bg-rose-400", chip: "border-rose-200 bg-rose-50 text-rose-800" },
-  vacuna:         { label: "Vacunaciones", icono: Syringe, punto: "bg-violet-500", chip: "border-violet-200 bg-violet-50 text-violet-800" },
-  compra:         { label: "Compras", icono: ShoppingCart, punto: "bg-blue-500", chip: "border-blue-200 bg-blue-50 text-blue-800" },
-  baja:           { label: "Bajas", icono: TrendingUp, punto: "bg-orange-500", chip: "border-orange-200 bg-orange-50 text-orange-800" },
-  gasto:          { label: "Gastos", icono: Wallet, punto: "bg-amber-500", chip: "border-amber-200 bg-amber-50 text-amber-800" },
+const TIPOS: Record<TipoEvento, { label: string; icono: ComponentType<{ className?: string }>; punto: string; chip: string }> = {
+  parto_previsto: { label: "Partos previstos", icono: CalendarClock, punto: "bg-amber-500", chip: "border-amber-300 bg-amber-50 text-amber-900" },
+  nacimiento:     { label: "Nacimientos", icono: IconoNacimiento, punto: "bg-green-700", chip: "border-green-200 bg-green-50 text-green-900" },
+  cubricion:      { label: "Cubriciones", icono: Dna, punto: "bg-rose-400", chip: "border-rose-200 bg-rose-50 text-rose-900" },
+  vacuna:         { label: "Vacunaciones", icono: Syringe, punto: "bg-sky-700", chip: "border-sky-200 bg-sky-50 text-sky-900" },
+  compra:         { label: "Compras", icono: ShoppingCart, punto: "bg-teal-700", chip: "border-teal-200 bg-teal-50 text-teal-900" },
+  baja:           { label: "Bajas", icono: TrendingUp, punto: "bg-orange-800", chip: "border-orange-200 bg-orange-50 text-orange-900" },
+  gasto:          { label: "Gastos", icono: Wallet, punto: "bg-stone-500", chip: "border-stone-300 bg-stone-100 text-stone-800" },
 };
 const ORDEN_TIPOS = Object.keys(TIPOS) as TipoEvento[];
 
@@ -239,7 +241,7 @@ export function CalendarioPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Calendario</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Calendario</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Lo que se ha hecho en la ganadería y lo que está previsto
         </p>

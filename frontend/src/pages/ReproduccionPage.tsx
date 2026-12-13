@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Heart, Loader2, Plus, Trash2, CheckCircle2, Pencil } from "lucide-react";
+import { Dna, Loader2, Plus, Trash2, CheckCircle2, Pencil } from "lucide-react";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
 import { Paginacion, paginar, usePagina } from "@/components/Paginacion";
@@ -709,7 +709,7 @@ export function ReproduccionPage() {
       {/* Cabecera */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Reproducción</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Reproducción</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {prenyeces.length} {prenyeces.length === 1 ? "preñez activa" : "preñeces activas"}
           </p>
@@ -759,7 +759,7 @@ export function ReproduccionPage() {
         </div>
       ) : prenyeces.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
-          <Heart className="h-10 w-10 opacity-30" />
+          <Dna className="h-10 w-10 opacity-30" />
           <p className="font-medium">No hay preñeces registradas</p>
           {puedeEditar && (
             <Button variant="outline" size="sm" onClick={() => setModalPrenez(true)}>

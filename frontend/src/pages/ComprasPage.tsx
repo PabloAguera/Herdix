@@ -379,7 +379,7 @@ export function ComprasPage() {
       {/* Cabecera */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Compras</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Compras</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {compras.length} adquisiciones en {anio}
           </p>

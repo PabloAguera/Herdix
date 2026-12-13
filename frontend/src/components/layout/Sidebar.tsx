@@ -1,20 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { NavLink } from "react-router-dom";
 import {
-  LayoutDashboard, Beef, Baby, TrendingUp, ShoppingCart, Settings, Heart, Bot, Wallet, Syringe, X,
+  LayoutDashboard, TrendingUp, ShoppingCart, Settings, Dna, Bot, Wallet, Syringe, X,
   PanelLeftClose, PanelLeftOpen, CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconoVaca } from "@/components/icons/IconosEspecies";
 import { getEspecieConfig } from "@/lib/especieConfig";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { Separator } from "@/components/ui/separator";
+import { IconoNacimiento } from "@/components/icons/IconoNacimiento";
 
 // `separado`: deja un pequeño hueco encima (Ajustes va aparte del resto)
-const navItems: { to: string; label: string; icon: typeof LayoutDashboard; separado?: boolean }[] = [
+// El icono de Animales se sustituye por el de la especie de la ganadería (vaca o caballo)
+const navItems: { to: string; label: string; icon: ComponentType<{ className?: string }>; separado?: boolean }[] = [
   { to: "/dashboard", label: "Inicio", icon: LayoutDashboard },
-  { to: "/animales", label: "Animales", icon: Beef },
-  { to: "/reproduccion", label: "Reproducción", icon: Heart },
-  { to: "/nacimientos", label: "Nacimientos", icon: Baby },
+  { to: "/animales", label: "Animales", icon: IconoVaca },
+  { to: "/reproduccion", label: "Reproducción", icon: Dna },
+  { to: "/nacimientos", label: "Nacimientos", icon: IconoNacimiento },
   { to: "/vacunacion", label: "Vacunación", icon: Syringe },
   { to: "/bajas", label: "Bajas", icon: TrendingUp },
   { to: "/gastos", label: "Gastos", icon: Wallet },
@@ -74,7 +77,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       <aside
         className={cn(
           // dvh: la altura visible real en el móvil (100vh incluye la barra del navegador y corta el final)
-          "fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r bg-[#f0f7f1] transition-[transform,width] duration-300 ease-in-out",
+          "fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r bg-[#F3EFE4] transition-[transform,width] duration-300 ease-in-out",
           "md:static md:z-auto md:translate-x-0",
           plegado && "md:w-16",
           open ? "translate-x-0" : "-translate-x-full"
@@ -84,6 +87,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         <div className={cn("relative flex shrink-0 items-center justify-center px-4", plegado ? "md:h-14 md:px-2" : "h-24", "max-md:h-16")}>
           <img src="/logo.png" alt="Herdix"
             className={cn("h-20 w-auto object-contain max-md:h-12", plegado && "md:hidden")} />
+          {/* Con el menú plegado: solo el emblema, sin el nombre */}
+          {plegado && <img src="/emblema.png" alt="Herdix" className="hidden h-9 w-auto object-contain md:block" />}
           <button
             onClick={onClose}
             aria-label="Cerrar menú"
@@ -128,7 +133,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     : "hover:bg-accent hover:text-accent-foreground"
                 )}
               >
-                <span className="text-base leading-none">{getEspecieConfig(g.tipo).icono}</span>
+                {(() => { const I = getEspecieConfig(g.tipo).Icono; return <I className="h-4 w-4 shrink-0" />; })()}
                 <span className={cn("truncate", texto)}>{g.nombre}</span>
               </button>
             ))}
@@ -143,7 +148,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             Gestión
           </p>
           <ul className="space-y-1">
-            {navItems.map(({ to, label, icon: Icon, separado }) => (
+            {navItems.map(({ to, label, icon, separado }) => {
+              const Icon = to === "/animales" ? getEspecieConfig(ganaderiaActual?.tipo).Icono : icon;
+              return (
               <li key={to} className={cn(separado && "mt-4 border-t pt-3")}>
                 <NavLink
                   to={to}
@@ -163,7 +170,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   <span className={texto}>{label}</span>
                 </NavLink>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </nav>
       </aside>

@@ -1,28 +1,65 @@
+/* Tipografías incluidas en la app (licencia SIL OFL, ver src/assets/fuentes):
+   Inter para el texto y Fraunces para los títulos y las cifras grandes */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fuentes/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fuentes/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fuentes/fraunces-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fuentes/fraunces-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Paleta sacada del logo: verde bosque (#2F5038), arena y tostado, fondo crema.
+     El resto de colores solo con significado: rojo = urgente, ámbar = atención. */
   :root {
-    --background: 0 0% 98%;
-    --foreground: 150 10% 10%;
+    --background: 48 45% 96%;          /* crema #F9F7EF */
+    --foreground: 120 15% 14%;         /* casi negro verdoso #1F2A1F */
     --card: 0 0% 100%;
-    --card-foreground: 150 10% 10%;
+    --card-foreground: 120 15% 14%;
     --popover: 0 0% 100%;
-    --popover-foreground: 150 10% 10%;
-    --primary: 142 72% 29%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 138 20% 94%;
-    --secondary-foreground: 142 72% 20%;
-    --muted: 138 15% 94%;
-    --muted-foreground: 150 5% 45%;
-    --accent: 138 20% 93%;
-    --accent-foreground: 142 60% 20%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 138 10% 88%;
-    --input: 138 10% 88%;
-    --ring: 142 72% 29%;
+    --popover-foreground: 120 15% 14%;
+    --primary: 136 26% 25%;            /* verde bosque del logo #2F5038 */
+    --primary-foreground: 48 45% 97%;
+    --secondary: 100 20% 92%;          /* verde muy claro para fondos de iconos */
+    --secondary-foreground: 136 30% 20%;
+    --muted: 45 30% 92%;               /* arena claro */
+    --muted-foreground: 84 5% 35%;     /* #5B5F55 */
+    --accent: 100 22% 91%;             /* hover del menú y filas */
+    --accent-foreground: 136 30% 20%;
+    --destructive: 5 59% 44%;          /* rojo urgente #B23A2E */
+    --destructive-foreground: 48 45% 97%;
+    --border: 43 23% 86%;              /* #E5E0D3 */
+    --input: 43 23% 86%;
+    --ring: 136 26% 25%;
     --radius: 0.625rem;
   }
 
@@ -54,7 +91,11 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  /* Títulos de página en Fraunces, como el carácter ilustrado del logo */
+  h1 {
+    @apply font-display;
   }
 }
 
