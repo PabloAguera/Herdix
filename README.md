@@ -330,6 +330,24 @@ Con el frontend desplegado en Vercel (HTTPS, requisito de las PWA):
 
 La app queda con su propio icono, se abre a pantalla completa y no requiere abrir el navegador manualmente.
 
+### 6. Copias de seguridad
+Neon (plan gratuito) solo permite volver atrás 6 horas y guarda 1 snapshot manual. Por eso hay una copia diaria propia: el workflow `.github/workflows/copia-seguridad.yml` se ejecuta cada noche a las 03:00 UTC, hace un `pg_dump` completo de producción, comprueba que se puede leer, lo cifra con AES-256 (GPG) y lo guarda como artefacto durante **30 días**. Si falla, GitHub avisa por correo. Coste: dentro de lo gratuito de GitHub Actions y de Neon.
+
+**Configuración (una vez).** En GitHub → repositorio → *Settings → Secrets and variables → Actions → New repository secret*:
+- `BACKUP_DATABASE_URL`: la connection string **directa** de Neon (en el panel de Neon, *Connect* con *Connection pooling* desactivado: el host no lleva `-pooler`). `pg_dump` no funciona bien a través del pooler.
+- `BACKUP_PASSPHRASE`: una contraseña larga para cifrar las copias. **Guárdala fuera de GitHub** (gestor de contraseñas): sin ella las copias no se pueden abrir.
+
+Para probarla: pestaña *Actions → Copia de seguridad → Run workflow*. Al terminar, la copia aparece en la ejecución, en *Artifacts*.
+
+**Restaurar una copia.** Mejor primero en una base de datos nueva (p. ej. una rama de Neon), comprobar y después apuntar el backend a ella:
+1. Descargar el artefacto desde *Actions → Copia de seguridad → (ejecución del día) → Artifacts* y descomprimir el zip.
+2. Descifrar (pide la contraseña): `gpg --output herdix.dump --decrypt herdix-AAAA-MM-DD.dump.gpg`
+3. Restaurar con un `pg_restore` de versión 18 o superior (o con Docker: `docker run --rm -v "$PWD:/c" postgres:18 pg_restore ...`):
+   `pg_restore --no-owner --no-privileges --clean --if-exists -d "<connection string directa>" herdix.dump`
+4. Si se ha restaurado en una base nueva, cambiar `DATABASE_URL` en Render y redesplegar.
+
+Antes de desplegar migraciones que cambien la estructura de tablas existentes, conviene además hacer el snapshot manual en Neon (*Backup & restore*).
+
 ---
 
 ## Roles y permisos
@@ -382,6 +400,7 @@ Los cambios relevantes se registran aquí al modificar funcionalidades existente
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-13 | **Copia de seguridad diaria.** Workflow de GitHub Actions (`.github/workflows/copia-seguridad.yml`) que cada noche vuelca la base de datos de producción con `pg_dump`, comprueba la copia, la cifra (AES-256) y la guarda 30 días como artefacto. Secretos `BACKUP_DATABASE_URL` y `BACKUP_PASSPHRASE`. Instrucciones de configuración y restauración en "Despliegue → 6. Copias de seguridad". |
 | 2026-12-11 | **"Ventas" pasa a llamarse "Bajas".** Nuevo nombre en el menú, el título, la ruta (`/bajas`; `/ventas` redirige), el acceso rápido y la tarjeta del inicio, que ahora cuenta todas las bajas del año con el desglose "N ventas · M por otros motivos". El botón "Registrar baja" tiene selector de motivo: con venta pide precio, comprador y destino; con el resto, indemnización opcional. `POST /animales/ventas-lote` acepta `motivo_salida` y `precio` opcional. La página se renombra a `BajasPage.tsx`. |
 | 2026-12-11 | **Confirmación al quitar un miembro.** En Ajustes → Miembros, el botón de eliminar abre un diálogo con el nombre, el correo y el rol antes de quitar a nadie de la ganadería (antes se eliminaba al momento). Si falla, ahora se muestra el error. |
 | 2026-12-11 | **Límites del asistente IA.** 10 preguntas por minuto y 100 al día por persona y 1.500 al día en total (configurables por variable de entorno; con 0 se apaga). Mensajes de hasta 2.000 caracteres; del historial solo se envían los 20 últimos mensajes, recortados a 4.000 caracteres, y solo con los roles `user` y `assistant` (antes se podía colar uno `system`). El prompt limita las respuestas a la ganadería. La página del asistente muestra el motivo real del error (antes decía que faltaba `ANTHROPIC_API_KEY`). Corregido además un fallo del límite de intentos si se configuraba a 0. Tests nuevos: `test_agente_limites.py`. |

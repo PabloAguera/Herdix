@@ -1,0 +1,78 @@
+# Copia de seguridad diaria de la base de datos de producción (Neon).
+#
+# Cada noche hace un volcado completo con pg_dump, comprueba que se puede leer, lo cifra
+# con una contraseña (AES-256) y lo guarda como artefacto del workflow durante 30 días.
+# Si falla, GitHub envía un correo al dueño del repositorio.
+#
+# Secretos necesarios (Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  connection string DIRECTA de Neon (sin "-pooler" en el host)
+#   BACKUP_PASSPHRASE    contraseña para cifrar las copias (guárdala fuera de GitHub)
+#
+# Para restaurar una copia, ver "Copias de seguridad" en el README.
+
+name: Copia de seguridad
+
+on:
+  schedule:
+    # 03:00 UTC = 04:00 en invierno / 05:00 en verano (hora de España).
+    # GitHub puede retrasar unos minutos las tareas programadas.
+    - cron: "0 3 * * *"
+  workflow_dispatch: # permite lanzarla a mano desde la pestaña Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-seguridad
+  cancel-in-progress: false
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Instalar cliente de PostgreSQL 18
+        # pg_dump debe ser de la misma versión que el servidor o más nueva (18 vale para 14-18)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+
+      - name: Volcar la base de datos
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Falta el secreto BACKUP_DATABASE_URL"; exit 1; fi
+          pg_dump --version
+          # Formato custom: comprimido y restaurable con pg_restore (tablas sueltas incluidas)
+          pg_dump "$DATABASE_URL" --format=custom --compress=9 --no-owner --no-privileges --file=herdix.dump
+
+      - name: Comprobar que la copia es válida
+        run: |
+          pg_restore --list herdix.dump > contenido.txt
+          TABLAS=$(grep -c " TABLE DATA " contenido.txt || true)
+          echo "Tablas con datos en la copia: $TABLAS"
+          if [ "$TABLAS" -lt 10 ]; then echo "::error::La copia parece incompleta ($TABLAS tablas)"; exit 1; fi
+          ls -lh herdix.dump
+
+      - name: Cifrar
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$PASSPHRASE" ]; then echo "::error::Falta el secreto BACKUP_PASSPHRASE"; exit 1; fi
+          FECHA=$(date -u +%Y-%m-%d)
+          echo "FECHA=$FECHA" >> "$GITHUB_ENV"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 \
+              --output "herdix-$FECHA.dump.gpg" herdix.dump <<< "$PASSPHRASE"
+          # Sin cifrar no sale de la máquina
+          shred -u herdix.dump contenido.txt
+
+      - name: Guardar la copia (30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: herdix-copia-${{ env.FECHA }}
+          path: herdix-${{ env.FECHA }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0 # ya va comprimida y cifrada
