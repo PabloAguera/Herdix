@@ -70,3 +70,6 @@ logs/
 # ─── macOS / Windows ──────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+
+# Copias temporales de trabajo del asistente (tests del backend)
+.tmp_claude/

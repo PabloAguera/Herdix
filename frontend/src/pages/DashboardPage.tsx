@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Beef, Baby, TrendingUp, Wallet, ArrowRight,
-  ShoppingCart, Heart, AlertTriangle, CalendarClock, Bell, RotateCcw,
+  Beef, Baby, TrendingUp, ArrowRight,
+  Heart, AlertTriangle, CalendarClock, Bell, RotateCcw,
 } from "lucide-react";
 import { pushApi, type Aviso } from "@/api/push";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { usePermisos } from "@/hooks/use-permisos";
 import { animalesApi } from "@/api/animales";
-import { getEspecieConfig } from "@/lib/especieConfig";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Animal, AnimalHistorial, Prenez } from "@/types";
@@ -44,7 +43,6 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   const anioActual = new Date().getFullYear();
-  const cfg = getEspecieConfig(ganaderiaActual?.tipo);
 
   useEffect(() => {
     if (!ganaderiaActual) return;
@@ -122,7 +120,9 @@ export function DashboardPage() {
       sub: `${stats.hembras} hembras · ${stats.machos} machos`,
       icon: Beef,
       iconBg: "bg-green-100 text-green-700",
-      accent: "border-t-4 border-t-green-500",
+      accent: "border-t-4 border-t-green-500 hover:border-green-300",
+      to: "/animales",
+      accion: "Ver animales",
     },
     {
       label: `Nacimientos ${anioActual}`,
@@ -130,7 +130,9 @@ export function DashboardPage() {
       sub: "este año",
       icon: Baby,
       iconBg: "bg-blue-100 text-blue-700",
-      accent: "border-t-4 border-t-blue-500",
+      accent: "border-t-4 border-t-blue-500 hover:border-blue-300",
+      to: "/nacimientos",
+      accion: puedeEditar ? "Registrar nacimiento" : "Ver nacimientos",
     },
     {
       label: "Preñeces activas",
@@ -138,7 +140,9 @@ export function DashboardPage() {
       sub: "pendientes de parto",
       icon: Heart,
       iconBg: "bg-pink-100 text-pink-700",
-      accent: "border-t-4 border-t-pink-500",
+      accent: "border-t-4 border-t-pink-500 hover:border-pink-300",
+      to: "/reproduccion",
+      accion: puedeEditar ? "Gestionar preñeces" : "Ver preñeces",
     },
     {
       label: `Bajas ${anioActual}`,
@@ -148,60 +152,11 @@ export function DashboardPage() {
         : `${stats.ventasAnio} ${stats.ventasAnio === 1 ? "venta" : "ventas"} · ${stats.otrasSalidasAnio} por otros motivos`,
       icon: TrendingUp,
       iconBg: "bg-amber-100 text-amber-700",
-      accent: "border-t-4 border-t-amber-500",
+      accent: "border-t-4 border-t-amber-500 hover:border-amber-300",
+      to: "/bajas",
+      accion: puedeEditar ? "Registrar baja" : "Ver bajas",
     },
   ] : [];
-
-  const accesosRapidos = [
-    {
-      to: "/animales",
-      label: "Ver animales",
-      desc: puedeEditar ? "Gestiona el censo actual" : "Consulta el censo actual",
-      icon: Beef,
-      iconBg: "bg-green-100 text-green-700",
-      border: "hover:border-green-300",
-    },
-    {
-      to: "/nacimientos",
-      label: puedeEditar ? "Registrar nacimiento" : "Ver nacimientos",
-      desc: !puedeEditar ? "Consulta los partos de cada año" : `Añade ${cfg.cria_singular === "potro" ? "un potro" : "un ternero"}`,
-      icon: Baby,
-      iconBg: "bg-blue-100 text-blue-700",
-      border: "hover:border-blue-300",
-    },
-    {
-      to: "/reproduccion",
-      label: "Reproducción",
-      desc: puedeEditar ? "Gestiona preñeces y partos" : "Consulta preñeces y partos",
-      icon: Heart,
-      iconBg: "bg-pink-100 text-pink-700",
-      border: "hover:border-pink-300",
-    },
-    {
-      to: "/bajas",
-      label: puedeEditar ? "Registrar baja" : "Ver bajas",
-      desc: puedeEditar ? "Venta, muerte u otra salida" : "Ventas, muertes y otras salidas",
-      icon: TrendingUp,
-      iconBg: "bg-amber-100 text-amber-700",
-      border: "hover:border-amber-300",
-    },
-    {
-      to: "/compras",
-      label: puedeEditar ? "Registrar compra" : "Ver compras",
-      desc: puedeEditar ? "Añade un animal adquirido" : "Consulta los animales adquiridos",
-      icon: ShoppingCart,
-      iconBg: "bg-teal-100 text-teal-700",
-      border: "hover:border-teal-300",
-    },
-    {
-      to: "/gastos",
-      label: puedeEditar ? "Registrar gasto" : "Ver gastos",
-      desc: puedeEditar ? "Pienso, veterinario, fincas…" : "Consulta los gastos",
-      icon: Wallet,
-      iconBg: "bg-slate-100 text-slate-600",
-      border: "hover:border-slate-300",
-    },
-  ];
 
   return (
     <div className="flex h-full flex-col gap-6">
@@ -304,10 +259,11 @@ export function DashboardPage() {
         <>
           {/* Tarjetas de estadísticas */}
           <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-            {statCards.map(({ label, value, sub, icon: Icon, iconBg, accent }) => (
-              <div
+            {statCards.map(({ label, value, sub, icon: Icon, iconBg, accent, to, accion }) => (
+              <Link
                 key={label}
-                className={`rounded-xl border bg-white shadow-sm flex flex-col justify-between p-6 ${accent}`}
+                to={to}
+                className={`group rounded-xl border bg-white shadow-sm flex flex-col justify-between p-6 transition-all hover:shadow-md ${accent}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-sm font-semibold text-muted-foreground leading-tight">{label}</span>
@@ -319,39 +275,14 @@ export function DashboardPage() {
                   <div className="text-4xl font-bold tracking-tight leading-none">{value}</div>
                   <p className="text-xs text-muted-foreground mt-2">{sub}</p>
                 </div>
-              </div>
+                <div className="mt-4 flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
+                  {accion}
+                  <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </Link>
             ))}
           </div>
 
-          {/* Accesos rápidos */}
-          <div className="flex flex-1 flex-col gap-3 min-h-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Accesos rápidos
-            </p>
-            <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              {accesosRapidos.map(({ to, label, desc, icon: Icon, iconBg, border }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  className={`group flex flex-col justify-between rounded-xl border bg-white p-5 shadow-sm transition-all hover:shadow-md ${border}`}
-                >
-                  <div>
-                    <div className={`inline-flex rounded-xl p-3 ${iconBg}`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="mt-3">
-                      <div className="text-sm font-bold group-hover:text-primary transition-colors">{label}</div>
-                      <div className="text-xs text-muted-foreground mt-1">{desc}</div>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
-                    Ir ahora
-                    <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
         </>
       ) : null}
     </div>
