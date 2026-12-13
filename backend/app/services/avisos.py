@@ -1,14 +1,12 @@
 """
 Avisos de la ganadería: se notifican por push al admin y se muestran en Inicio.
 
-- Partos previstos: cuando faltan 30, 10 y 0 días (y si ya pasó la fecha sin registrarlo).
-- Bovino: a los 9 días y a las 3 semanas de la cubrición, por si vuelve a salir en celo
-  (señal de que no quedó preñada).
-- Equino: a los 9 días del parto (posible inicio de celo) y a los 40 (posible fin de ciclo).
+- Partos previstos: cuando faltan exactamente 30, 10 y 0 días (el mismo día).
+- Bovino: a los 9 y a los 21 días de la cubrición (posible celo).
+- Equino: a los 9 días del parto (posible celo) y a los 40 (posible fin de ciclo).
 
-Cada aviso está activo durante VENTANA_DIAS días desde que toca, para que no se pierda
-si un día no se abre la app o el servidor no pudo enviarlo; la notificación se envía
-una sola vez (tabla avisos_enviados).
+Cada aviso solo está activo el día exacto que toca; la notificación se envía una sola
+vez (tabla avisos_enviados).
 """
 import logging
 import threading
@@ -28,7 +26,6 @@ from app.services.push import enviar_a_usuario, push_configurado
 
 logger = logging.getLogger("herdix.avisos")
 
-VENTANA_DIAS = 3
 DIAS_AVISO_PARTO = (30, 10, 0)
 DIAS_CELO_BOVINO = (9, 21)
 DIAS_TRAS_PARTO_EQUINO = (9, 40)
@@ -72,37 +69,32 @@ def avisos_ganaderia(db: Session, ganaderia: Ganaderia, hoy: date) -> list[Aviso
         if nombre is None:
             continue
 
-        # Partos previstos: 30, 10 y 0 días antes (cada uno activo VENTANA_DIAS días)
+        # Partos previstos: exactamente 30, 10 y 0 días antes
         if not p.confirmado:
             faltan = (p.fecha_esperada_parto - hoy).days
             for n in DIAS_AVISO_PARTO:
-                if n - VENTANA_DIAS < faltan <= n:
+                if faltan == n:
                     if faltan > 0:
                         mensaje = (f"Faltan {_dias_txt(faltan)} para el parto previsto de {nombre} "
                                    f"({_fecha(p.fecha_esperada_parto)}).")
-                    elif faltan == 0:
-                        mensaje = f"Hoy es el día previsto para el parto de {nombre}."
                     else:
-                        mensaje = (f"El parto de {nombre} estaba previsto hace {_dias_txt(-faltan)} "
-                                   f"({_fecha(p.fecha_esperada_parto)}) y aún no está registrado.")
+                        mensaje = f"Hoy es el día previsto para el parto de {nombre}."
                     avisos.append(Aviso(
                         clave=f"parto{n}:{p.id}", tipo="parto", ganaderia_id=gid, crotal=p.crotal_madre,
                         nombre=nombre, dias=faltan, titulo=f"Parto previsto · {nombre}",
                         mensaje=mensaje, url="/reproduccion",
                     ))
 
-        # Bovino: posible vuelta al celo a los 9 días y a las 3 semanas de la cubrición
+        # Bovino: posible celo a los 9 y a los 21 días de la cubrición
         if ganaderia.tipo == TipoGanaderia.bovino:
             desde = (hoy - p.fecha_cubricion).days
-            for n in DIAS_CELO_BOVINO:
-                if n <= desde < n + VENTANA_DIAS:
-                    avisos.append(Aviso(
-                        clave=f"celo{n}:{p.id}", tipo="celo", ganaderia_id=gid, crotal=p.crotal_madre,
-                        nombre=nombre, dias=desde, titulo=f"Posible celo · {nombre}",
-                        mensaje=(f"Han pasado {_dias_txt(desde)} desde la cubrición de {nombre}. "
-                                 "Vigila si vuelve a salir en celo: sería señal de que no quedó preñada."),
-                        url="/reproduccion",
-                    ))
+            if desde in DIAS_CELO_BOVINO:
+                avisos.append(Aviso(
+                    clave=f"celo{desde}:{p.id}", tipo="celo", ganaderia_id=gid, crotal=p.crotal_madre,
+                    nombre=nombre, dias=desde, titulo=f"Posible celo · {nombre}",
+                    mensaje=f"Posible celo: han pasado {_dias_txt(desde)} desde la cubrición de {nombre}.",
+                    url="/reproduccion",
+                ))
 
     # Equino: a los 9 días del parto (inicio de celo) y a los 40 (fin de ciclo)
     if ganaderia.tipo == TipoGanaderia.equino:
@@ -118,21 +110,17 @@ def avisos_ganaderia(db: Session, ganaderia: Ganaderia, hoy: date) -> list[Aviso
                 continue
             vistos.add((nac.crotal_madre, nac.fecha_exacta))
             desde = (hoy - nac.fecha_exacta).days
-            for n in DIAS_TRAS_PARTO_EQUINO:
-                if n <= desde < n + VENTANA_DIAS:
-                    if n == 9:
-                        tipo, titulo = "celo_potro", f"Posible celo · {nombre}"
-                        mensaje = (f"Han pasado {_dias_txt(desde)} desde el parto de {nombre}: "
-                                   "puede empezar el celo (celo del potro).")
-                    else:
-                        tipo, titulo = "fin_ciclo", f"Posible fin de ciclo · {nombre}"
-                        mensaje = (f"Han pasado {_dias_txt(desde)} desde el parto de {nombre}: "
-                                   "posible fin de ciclo.")
-                    avisos.append(Aviso(
-                        clave=f"eq{n}:{gid}:{nac.crotal_madre}:{nac.fecha_exacta.isoformat()}", tipo=tipo,
-                        ganaderia_id=gid, crotal=nac.crotal_madre, nombre=nombre, dias=desde,
-                        titulo=titulo, mensaje=mensaje, url="/nacimientos",
-                    ))
+            if desde in DIAS_TRAS_PARTO_EQUINO:
+                if desde == 9:
+                    tipo, titulo, motivo = "celo_potro", f"Posible celo · {nombre}", "Posible celo"
+                else:
+                    tipo, titulo, motivo = "fin_ciclo", f"Posible fin de ciclo · {nombre}", "Posible fin de ciclo"
+                avisos.append(Aviso(
+                    clave=f"eq{desde}:{gid}:{nac.crotal_madre}:{nac.fecha_exacta.isoformat()}", tipo=tipo,
+                    ganaderia_id=gid, crotal=nac.crotal_madre, nombre=nombre, dias=desde, titulo=titulo,
+                    mensaje=f"{motivo}: han pasado {_dias_txt(desde)} desde el parto de {nombre}.",
+                    url="/nacimientos",
+                ))
 
     return sorted(avisos, key=lambda a: (a.tipo != "parto", a.nombre))
 
@@ -142,13 +130,13 @@ def enviar_avisos_pendientes(db: Session, hoy: date | None = None) -> int:
     Envía por push los avisos activos que aún no se han notificado: uno por aviso y
     animal, a los dispositivos de los admins de cada ganadería. Devuelve cuántos se enviaron.
     Si ningún admin tiene las notificaciones activadas, el aviso no se marca como enviado
-    (se enviará si las activa mientras siga activo).
+    (se enviará si las activa ese mismo día).
     """
     if not push_configurado():
         return 0
     hoy = hoy or hoy_espana()
     enviados = 0
-    for ganaderia in db.query(Ganaderia).all():
+    for ganaderia in db.query(Ganaderia).filter(Ganaderia.eliminada_en.is_(None)).all():
         admins = [
             u for (u,) in db.query(GanaderiaUsuario.usuario_id)
             .filter_by(ganaderia_id=ganaderia.id, rol=RolUsuario.admin)

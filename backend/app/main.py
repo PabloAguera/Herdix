@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.routers import auth, ganaderias, animales, ventas, compras, reproduccion, agente, gastos, vacunaciones, push
 from app.services.avisos import revisar_avisos_periodicamente
 from app.services.push import push_configurado
+from app.services.papelera import purgar_caducadas_ahora
 from app.services.email import comprobar_clave_brevo
 
 # Sin esto, los avisos de la app (p. ej. clave de Brevo inválida) no salen en los logs de Render
@@ -25,6 +26,8 @@ INTERVALO_COMPROBACION_BREVO_SEG = 24 * 60 * 60
 def _comprobar_brevo_periodicamente(parar: threading.Event) -> None:
     while True:
         comprobar_clave_brevo()
+        # Aprovecha la tarea diaria para borrar las ganaderías con más de 30 días en la papelera
+        purgar_caducadas_ahora()
         if parar.wait(INTERVALO_COMPROBACION_BREVO_SEG):
             return
 

@@ -37,7 +37,9 @@ export function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [partosProximos, setPartosProximos] = useState<Prenez[]>([]);
   // Mismos avisos que se notifican por push (partos a 30/10/0 días, posibles celos…)
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const [todosAvisos, setAvisos] = useState<Aviso[]>([]);
+  // Los partos de los próximos 10 días ya salen en su propio recuadro: no se repiten aquí
+  const avisos = todosAvisos.filter((a) => !(a.tipo === "parto" && a.dias <= 10));
   const [nombrePorCrotal, setNombrePorCrotal] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 

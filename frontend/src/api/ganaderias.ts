@@ -1,5 +1,5 @@
 import apiClient from "./client";
-import type { Ganaderia, Invitacion, Miembro, TipoGanaderia } from "@/types";
+import type { Ganaderia, GanaderiaPapelera, Invitacion, Miembro, TipoGanaderia } from "@/types";
 import type { RolAsignable } from "@/lib/roles";
 
 export const ganaderiasApi = {
@@ -14,6 +14,16 @@ export const ganaderiasApi = {
 
   renombrar: (id: number, nombre: string) =>
     apiClient.patch<Ganaderia>(`/ganaderias/${id}`, { nombre }).then((r) => r.data),
+
+  // Papelera: eliminar (hay que escribir el nombre para confirmar) y restaurar
+  eliminar: (id: number, nombreConfirmacion: string) =>
+    apiClient
+      .post<{ borrado_definitivo: string }>(`/ganaderias/${id}/eliminar`, { nombre: nombreConfirmacion })
+      .then((r) => r.data),
+  listarPapelera: () =>
+    apiClient.get<GanaderiaPapelera[]>("/ganaderias/papelera").then((r) => r.data),
+  restaurar: (id: number) =>
+    apiClient.post<Ganaderia>(`/ganaderias/${id}/restaurar`).then((r) => r.data),
 
   // Miembros
   listarMiembros: (ganaderiaId: number) =>

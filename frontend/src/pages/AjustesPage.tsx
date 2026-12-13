@@ -19,6 +19,7 @@ import type { Invitacion, Miembro, TipoGanaderia } from "@/types";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { mensajeError } from "@/lib/errores";
 import { NotificacionesCard } from "@/components/NotificacionesCard";
+import { EliminarGanaderiaCard, PapeleraCard } from "@/components/PapeleraGanaderias";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -677,6 +678,8 @@ export function AjustesPage() {
   const { usuario } = useAuthStore();
   // Los avisos push son para los administradores
   const administraAlguna = ganaderias.some((g) => g.mi_rol === "admin");
+  // Al eliminar una ganadería, la papelera se vuelve a cargar
+  const [versionPapelera, setVersionPapelera] = useState(0);
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
@@ -712,6 +715,8 @@ export function AjustesPage() {
         <UnirseCard />
       </section>
 
+      <PapeleraCard recargar={versionPapelera} />
+
       {/* ── Administración de la ganadería actual (solo admins) ── */}
       {ganaderiaActual && usuario && esAdmin && (
         <>
@@ -729,6 +734,11 @@ export function AjustesPage() {
               ganaderiaId={ganaderiaActual.id}
               nombreGanaderia={ganaderiaActual.nombre}
               currentUserId={usuario.id}
+            />
+            <EliminarGanaderiaCard
+              ganaderiaId={ganaderiaActual.id}
+              nombre={ganaderiaActual.nombre}
+              onEliminada={() => setVersionPapelera((v) => v + 1)}
             />
           </section>
         </>

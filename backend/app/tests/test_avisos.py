@@ -65,12 +65,11 @@ def test_partos_previstos_30_10_y_0_dias(client, db, bovino):
     a = partos(30)
     assert len(a) == 1 and a[0].dias == 30 and "Faltan 30 días para el parto previsto de Mora" in a[0].mensaje
     assert a[0].clave.startswith("parto30:")
-    assert len(partos(28)) == 1 and partos(28)[0].clave.startswith("parto30:")  # sigue activo 3 días
-    assert partos(27) == [] and partos(20) == []
     assert partos(10)[0].clave.startswith("parto10:") and "10 días" in partos(10)[0].mensaje
     assert "Hoy es el día previsto para el parto de Mora" in partos(0)[0].mensaje
-    assert "hace 2 días" in partos(-2)[0].mensaje
-    assert partos(-3) == []
+    # Solo el día exacto: ni antes, ni después, ni con el parto ya pasado
+    for faltan in (31, 29, 28, 11, 9, 1, -1, -2):
+        assert partos(faltan) == [], faltan
 
 
 def test_parto_confirmado_no_avisa(client, db, bovino):
@@ -90,11 +89,12 @@ def test_bovino_celo_a_los_9_y_21_dias_de_la_cubricion(client, db, bovino):
 
     assert celos("2026-03-18") == []
     a = celos("2026-03-19")
-    assert len(a) == 1 and a[0].dias == 9 and "9 días desde la cubrición de Mora" in a[0].mensaje
-    assert "celo" in a[0].mensaje
-    assert celos("2026-03-22") == []
+    assert len(a) == 1 and a[0].dias == 9
+    assert a[0].mensaje == "Posible celo: han pasado 9 días desde la cubrición de Mora."
+    assert celos("2026-03-20") == [] and celos("2026-03-30") == []
     a = celos("2026-03-31")
     assert len(a) == 1 and a[0].dias == 21 and a[0].clave.startswith("celo21:")
+    assert celos("2026-04-01") == [] and celos("2026-04-02") == []
 
 
 def test_equino_celo_y_fin_de_ciclo_tras_el_parto(client, db, equino):
@@ -107,11 +107,12 @@ def test_equino_celo_y_fin_de_ciclo_tras_el_parto(client, db, equino):
 
     a = _avisos(db, gid, D("2026-04-10"))
     assert len(a) == 1 and a[0].tipo == "celo_potro" and a[0].dias == 9
-    assert "9 días desde el parto de Lucera" in a[0].mensaje
+    assert a[0].mensaje == "Posible celo: han pasado 9 días desde el parto de Lucera."
     a = _avisos(db, gid, D("2026-05-11"))
     assert len(a) == 1 and a[0].tipo == "fin_ciclo" and a[0].dias == 40
-    assert "40 días desde el parto de Lucera" in a[0].mensaje and "fin de ciclo" in a[0].mensaje
-    assert _avisos(db, gid, D("2026-04-20")) == []
+    assert a[0].mensaje == "Posible fin de ciclo: han pasado 40 días desde el parto de Lucera."
+    for dia in ("2026-04-11", "2026-04-20", "2026-05-12"):
+        assert _avisos(db, gid, D(dia)) == [], dia
 
 
 def test_en_equino_no_hay_aviso_de_celo_tras_la_cubricion(client, db, equino):
@@ -178,18 +179,18 @@ def test_se_envia_una_vez_cada_aviso_al_admin(client, db, bovino, push):
 
     assert enviar_avisos_pendientes(db, D("2026-03-19")) == 1
     assert len(push) == 1 and "Mora" in push[0][1] and "9 días" in push[0][1]
-    # Al día siguiente el aviso sigue activo en Inicio, pero no se vuelve a notificar
-    assert enviar_avisos_pendientes(db, D("2026-03-20")) == 0
+    # La tarea se repite cada hora: el mismo día no se vuelve a notificar
+    assert enviar_avisos_pendientes(db, D("2026-03-19")) == 0
     assert len(push) == 1
 
 
 def test_si_nadie_tiene_notificaciones_el_aviso_queda_pendiente(client, db, bovino, push):
-    """Si el admin las activa mientras el aviso sigue activo, le llega."""
+    """Si el admin las activa ese mismo día, el aviso le llega en la siguiente revisión."""
     gid, headers, crotal = bovino
     _prenez(client, headers, gid, crotal, "2026-03-10")
     assert enviar_avisos_pendientes(db, D("2026-03-19")) == 0
     _suscribir(client, headers, f"https://push.test/tarde{gid}")
-    assert enviar_avisos_pendientes(db, D("2026-03-20")) == 1
+    assert enviar_avisos_pendientes(db, D("2026-03-19")) == 1
 
 
 def test_los_avisos_solo_llegan_al_admin(client, db, bovino, push, bandeja):

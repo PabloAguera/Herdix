@@ -15,7 +15,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.database import get_db
-from app.models.ganaderia import EstadoInvitacion, GanaderiaUsuario, Invitacion, RolUsuario
+from app.models.ganaderia import EstadoInvitacion, Ganaderia, GanaderiaUsuario, Invitacion, RolUsuario
 from app.models.usuario import TipoTokenUsuario, TokenUsuario, Usuario
 from app.schemas.ganaderia import InvitacionUsar
 from app.schemas.usuario import (
@@ -248,7 +248,8 @@ def usar_invitacion(
     Entra siempre con rol de solo lectura; el admin decide después si puede editar.
     """
     inv = db.query(Invitacion).filter_by(token=body.token).first()
-    if not inv or inv.estado != EstadoInvitacion.activa:
+    ganaderia = db.get(Ganaderia, inv.ganaderia_id) if inv else None
+    if not inv or inv.estado != EstadoInvitacion.activa or ganaderia is None or ganaderia.eliminada_en:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Invitación no válida o revocada",

@@ -25,6 +25,21 @@ class GanaderiaRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class GanaderiaEliminar(BaseModel):
+    """Para eliminar hay que escribir el nombre de la ganadería (confirmación)."""
+    nombre: str
+
+
+class GanaderiaPapeleraRead(BaseModel):
+    id: int
+    nombre: str
+    tipo: TipoGanaderia
+    eliminada_en: datetime
+    # A partir de esta fecha se borra definitivamente
+    borrado_definitivo: datetime
+    dias_restantes: int
+
+
 class GanaderiaUsuarioRead(BaseModel):
     ganaderia_id: int
     usuario_id: int

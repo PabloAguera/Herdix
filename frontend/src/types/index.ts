@@ -28,6 +28,17 @@ export interface Ganaderia {
 }
 
 export type RolUsuario = "admin" | "colaborador" | "lector";
+
+/** Ganadería eliminada que su admin aún puede restaurar */
+export interface GanaderiaPapelera {
+  id: number;
+  nombre: string;
+  tipo: TipoGanaderia;
+  eliminada_en: string;
+  /** A partir de esta fecha se borra definitivamente */
+  borrado_definitivo: string;
+  dias_restantes: number;
+}
 export type EstadoInvitacion = "activa" | "revocada";
 
 export interface Invitacion {

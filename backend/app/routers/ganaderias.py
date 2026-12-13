@@ -1,4 +1,6 @@
 import secrets
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -6,7 +8,11 @@ from app.core.deps import get_current_user, get_ganaderia_usuario, require_admin
 from app.db.database import get_db
 from app.models.usuario import Usuario
 from app.models.ganaderia import Ganaderia, GanaderiaUsuario, Invitacion, RolUsuario, EstadoInvitacion
-from app.schemas.ganaderia import GanaderiaCreate, GanaderiaRead, GanaderiaUpdate, InvitacionRead, MiembroRead, MiembroRolUpdate
+from app.schemas.ganaderia import (
+    GanaderiaCreate, GanaderiaEliminar, GanaderiaPapeleraRead, GanaderiaRead, GanaderiaUpdate,
+    InvitacionRead, MiembroRead, MiembroRolUpdate,
+)
+from app.services.papelera import fecha_borrado_definitivo
 
 router = APIRouter(prefix="/ganaderias", tags=["ganaderías"])
 
@@ -34,6 +40,7 @@ def crear_ganaderia(
             GanaderiaUsuario.usuario_id == current_user.id,
             GanaderiaUsuario.rol == RolUsuario.admin,
             Ganaderia.tipo == body.tipo,
+            Ganaderia.eliminada_en.is_(None),  # las de la papelera no cuentan
         )
         .first()
     )
@@ -65,14 +72,104 @@ def listar_mis_ganaderias(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Lista todas las ganaderías a las que pertenece el usuario."""
+    """Lista todas las ganaderías a las que pertenece el usuario (sin las de la papelera)."""
     filas = (
         db.query(Ganaderia, GanaderiaUsuario.rol)
         .join(GanaderiaUsuario, Ganaderia.id == GanaderiaUsuario.ganaderia_id)
-        .filter(GanaderiaUsuario.usuario_id == current_user.id)
+        .filter(GanaderiaUsuario.usuario_id == current_user.id, Ganaderia.eliminada_en.is_(None))
         .all()
     )
     return [_con_rol(g, rol) for g, rol in filas]
+
+
+# ─── Papelera ──────────────────────────────────────────────────────────────────
+
+@router.get("/papelera", response_model=list[GanaderiaPapeleraRead])
+def listar_papelera(
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Ganaderías eliminadas que el usuario administraba y aún puede restaurar."""
+    ahora = datetime.now(timezone.utc)
+    filas = (
+        db.query(Ganaderia)
+        .join(GanaderiaUsuario, Ganaderia.id == GanaderiaUsuario.ganaderia_id)
+        .filter(
+            GanaderiaUsuario.usuario_id == current_user.id,
+            GanaderiaUsuario.rol == RolUsuario.admin,
+            Ganaderia.eliminada_en.is_not(None),
+        )
+        .order_by(Ganaderia.eliminada_en.desc())
+        .all()
+    )
+    return [
+        GanaderiaPapeleraRead(
+            id=g.id, nombre=g.nombre, tipo=g.tipo, eliminada_en=g.eliminada_en,
+            borrado_definitivo=fecha_borrado_definitivo(g),
+            dias_restantes=max(0, (fecha_borrado_definitivo(g) - ahora).days),
+        )
+        for g in filas
+    ]
+
+
+@router.post("/{ganaderia_id}/eliminar")
+def eliminar_ganaderia(
+    ganaderia_id: int,
+    body: GanaderiaEliminar,
+    gu: GanaderiaUsuario = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    Mueve la ganadería a la papelera (solo admin). Deja de verse para todos sus miembros;
+    el admin puede restaurarla durante 30 días. Hay que confirmar escribiendo su nombre.
+    """
+    ganaderia = db.get(Ganaderia, ganaderia_id)
+    if body.nombre.strip().casefold() != ganaderia.nombre.strip().casefold():
+        raise HTTPException(status_code=400, detail="El nombre no coincide con el de la ganadería")
+    ganaderia.eliminada_en = datetime.now(timezone.utc)
+    ganaderia.eliminada_por = gu.usuario_id
+    db.commit()
+    return {"borrado_definitivo": fecha_borrado_definitivo(ganaderia)}
+
+
+@router.post("/{ganaderia_id}/restaurar", response_model=GanaderiaRead)
+def restaurar_ganaderia(
+    ganaderia_id: int,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Saca la ganadería de la papelera (solo su admin), con todos sus datos y miembros."""
+    ganaderia = db.get(Ganaderia, ganaderia_id)
+    es_admin = ganaderia is not None and db.query(GanaderiaUsuario).filter_by(
+        ganaderia_id=ganaderia_id, usuario_id=current_user.id, rol=RolUsuario.admin
+    ).first() is not None
+    if not es_admin:
+        raise HTTPException(status_code=403, detail="Solo el administrador puede restaurar la ganadería")
+    if ganaderia.eliminada_en is None:
+        raise HTTPException(status_code=404, detail="No está en tu papelera")
+
+    otra = (
+        db.query(Ganaderia)
+        .join(GanaderiaUsuario, GanaderiaUsuario.ganaderia_id == Ganaderia.id)
+        .filter(
+            GanaderiaUsuario.usuario_id == current_user.id,
+            GanaderiaUsuario.rol == RolUsuario.admin,
+            Ganaderia.tipo == ganaderia.tipo,
+            Ganaderia.eliminada_en.is_(None),
+        )
+        .first()
+    )
+    if otra:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Ya administras otra ganadería de {ganaderia.tipo.value}: «{otra.nombre}». "
+                   "Solo puedes administrar una por especie.",
+        )
+    ganaderia.eliminada_en = None
+    ganaderia.eliminada_por = None
+    db.commit()
+    db.refresh(ganaderia)
+    return _con_rol(ganaderia, RolUsuario.admin)
 
 
 @router.patch("/{ganaderia_id}", response_model=GanaderiaRead)

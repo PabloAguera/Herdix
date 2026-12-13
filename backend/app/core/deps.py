@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.models.usuario import Usuario
-from app.models.ganaderia import GanaderiaUsuario, RolUsuario
+from app.models.ganaderia import Ganaderia, GanaderiaUsuario, RolUsuario
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
@@ -45,10 +45,18 @@ def get_ganaderia_usuario(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> GanaderiaUsuario:
-    """Verifica que el usuario pertenece a la ganadería."""
+    """
+    Verifica que el usuario pertenece a la ganadería. Una ganadería en la papelera no
+    existe para nadie (ni para su admin): solo se puede restaurar (ver routers/ganaderias).
+    """
     gu = (
         db.query(GanaderiaUsuario)
-        .filter_by(ganaderia_id=ganaderia_id, usuario_id=current_user.id)
+        .join(Ganaderia, Ganaderia.id == GanaderiaUsuario.ganaderia_id)
+        .filter(
+            GanaderiaUsuario.ganaderia_id == ganaderia_id,
+            GanaderiaUsuario.usuario_id == current_user.id,
+            Ganaderia.eliminada_en.is_(None),
+        )
         .first()
     )
     if not gu:

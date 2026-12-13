@@ -43,6 +43,15 @@ class Ganaderia(Base):
         nullable=False,
     )
 
+    # Papelera: el admin la elimina y queda oculta para todos DIAS_PAPELERA días, durante
+    # los que la puede restaurar; después se borra definitivamente (services/papelera.py)
+    eliminada_en: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    eliminada_por: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True
+    )
+
     # Relaciones
     creador: Mapped["Usuario"] = relationship(
         "Usuario", back_populates="ganaderias_creadas", foreign_keys=[created_by]
