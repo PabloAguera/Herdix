@@ -15,6 +15,7 @@ from app.models.ganaderia import Ganaderia, GanaderiaUsuario, RolUsuario
 from app.models.nacimiento import NacimientoAnio
 from app.models.reproduccion import Prenez
 from app.models.venta import VentaAnio
+from app.services.ventas import marcar_pendientes
 from app.models.vacunacion import Vacunacion
 from app.schemas.animal import AnimalCreate, AnimalRead, AnimalUpdate, CrotalUpdate
 from app.schemas.animal_historial import AnimalHistorialRead, AnimalSalidaRequest, VentaLoteRequest
@@ -335,7 +336,8 @@ def eliminar_animal(
 
 def _sacar_del_censo(db: Session, animal: Animal, body: AnimalSalidaRequest) -> AnimalHistorial:
     """
-    Pasa el animal del censo al historial y, si hay precio, anota la venta.
+    Pasa el animal del censo al historial y, si hay precio o es una venta a carne pendiente
+    de liquidar, anota la venta.
     No hace commit: quien la llama decide cuándo, para poder agrupar varias salidas.
     """
     historial = AnimalHistorial(
@@ -360,7 +362,7 @@ def _sacar_del_censo(db: Session, animal: Animal, body: AnimalSalidaRequest) -> 
     db.add(historial)
     db.flush()  # para tener historial.id
 
-    if body.precio is not None:
+    if body.precio is not None or body.pendiente_liquidar:
         venta = VentaAnio(
             anio=body.fecha_salida.year,
             fecha_exacta=body.fecha_salida,
@@ -396,6 +398,7 @@ def registrar_salida(
     historial = _sacar_del_censo(db, animal, body)
     db.commit()
     db.refresh(historial)
+    historial.pendiente_liquidar = body.pendiente_liquidar
     return historial
 
 
@@ -444,11 +447,14 @@ def vender_lote(
                 comprador=body.comprador if body.motivo_salida == MotivoSalida.venta else None,
                 destino=body.destino,
                 notas=body.notas,
+                pendiente_liquidar=body.pendiente_liquidar,
             ),
         )
         for c in crotales
     ]
     db.commit()
+    for h in ventas:
+        h.pendiente_liquidar = body.pendiente_liquidar
     return ventas
 
 
@@ -460,7 +466,9 @@ def listar_historial(
     gu: GanaderiaUsuario = Depends(get_ganaderia_usuario),
     db: Session = Depends(get_db),
 ):
-    return db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id).all()
+    bajas = db.query(AnimalHistorial).filter_by(ganaderia_id=ganaderia_id).all()
+    marcar_pendientes(db, ganaderia_id, bajas)
+    return bajas
 
 
 # Animales vendidos con "¿No está en el censo?": nunca estuvieron en el censo

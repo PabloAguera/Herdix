@@ -121,6 +121,8 @@ export interface AnimalHistorial extends Animal {
   precio: string | null;
   comprador: string | null;
   notas: string | null;
+  /** Venta a carne cuyo importe llegará en la liquidación del matadero */
+  pendiente_liquidar?: boolean;
 }
 
 export type DestinoVenta = "carne" | "vida";
@@ -133,6 +135,8 @@ export interface AnimalSalidaRequest {
   comprador?: string;
   destino?: DestinoVenta;
   notas?: string;
+  /** Solo en ventas a carne, sin precio */
+  pendiente_liquidar?: boolean;
 }
 
 /** Baja de uno o varios animales del censo con los mismos datos (precio por animal). */
@@ -145,6 +149,8 @@ export interface VentaLoteRequest {
   comprador?: string;
   destino: DestinoVenta;
   notas?: string;
+  /** Solo en ventas a carne, sin precio */
+  pendiente_liquidar?: boolean;
 }
 
 // ─── Nacimientos ───────────────────────────────────────────────────────────
@@ -243,9 +249,22 @@ export interface Venta {
   crotal_animal: string;
   ganaderia_id: number;
   comprador: string | null;
-  precio: string;
+  /** Vacío mientras la venta a carne está pendiente de liquidar */
+  precio: string | null;
   destino: DestinoVenta;
   notas: string | null;
+  peso_canal_kg: string | null;
+  precio_kg: string | null;
+  fecha_liquidacion: string | null;
+  pendiente_liquidar: boolean;
+}
+
+/** Liquidación de una venta a carne: kg de canal × €/kg, o el importe total. */
+export interface LiquidacionRequest {
+  peso_canal_kg?: string;
+  precio_kg?: string;
+  precio?: string;
+  fecha_liquidacion?: string;
 }
 
 // ─── Gastos ────────────────────────────────────────────────────────────────

@@ -113,6 +113,9 @@ function ModalSalida({
   const [destino, setDestino] = useState<DestinoVenta>("carne");
   const [fecha, setFecha] = useState(hoyISO());
   const [precio, setPrecio] = useState("");
+  // Venta a carne cuyo importe llegará en la liquidación del matadero
+  const [pendienteMarcado, setPendienteMarcado] = useState(false);
+  const pendiente = motivo === "venta" && destino === "carne" && pendienteMarcado;
   const [comprador, setComprador] = useState("");
   const [notas, setNotas] = useState("");
   const [loading, setLoading] = useState(false);
@@ -127,12 +130,17 @@ function ModalSalida({
       toast({ variant: "destructive", title: "La fecha de salida debe ser posterior a la fecha de nacimiento del animal." });
       return;
     }
+    if (motivo === "venta" && !pendiente && precio.trim() === "") {
+      toast({ variant: "destructive", title: "Indica el precio de la venta o márcala como pendiente de liquidar." });
+      return;
+    }
     setLoading(true);
     try {
       await animalesApi.registrarSalida(ganaderiaId, crotal, {
         crotal, fecha_salida: fecha, motivo_salida: motivo,
-        precio: precio || undefined, comprador: comprador || undefined,
+        precio: pendiente ? undefined : precio || undefined, comprador: comprador || undefined,
         destino: motivo === "venta" ? destino : undefined,
+        pendiente_liquidar: pendiente || undefined,
         notas: notas || undefined,
       });
       toast({ title: "Salida registrada", description: `${crotal} movido al historial` });
@@ -177,7 +185,8 @@ function ModalSalida({
                     <span className="ml-1 font-normal text-muted-foreground text-xs">(Opcional)</span>
                   )}
                 </Label>
-                <Input type="number" step="0.01" placeholder="0.00" value={precio} onChange={(e) => setPrecio(e.target.value)} />
+                <Input type="number" step="0.01" placeholder={pendiente ? "Pendiente" : "0.00"} value={pendiente ? "" : precio}
+                  disabled={pendiente} onChange={(e) => setPrecio(e.target.value)} />
               </div>
               {motivo === "venta" && (
                 <div className="space-y-1.5">
@@ -198,6 +207,18 @@ function ModalSalida({
                 </SelectContent>
               </Select>
             </div>
+          )}
+          {motivo === "venta" && destino === "carne" && (
+            <label className="flex items-start gap-2.5 rounded-lg border bg-muted/30 p-3 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={pendienteMarcado}
+                onChange={(e) => setPendienteMarcado(e.target.checked)} />
+              <span>
+                <span className="font-medium">Precio pendiente de liquidar</span>
+                <span className="block text-xs text-muted-foreground">
+                  Lo completarás desde Bajas cuando llegue la liquidación del matadero (kg de canal × €/kg).
+                </span>
+              </span>
+            </label>
           )}
           <div className="space-y-1.5">
             <Label>Notas</Label>
@@ -617,6 +638,9 @@ export function AnimalDetallePage() {
             value={new Date(historialAnimal.fecha_salida).toLocaleDateString("es-ES")}
           />
           <InfoBloque label="Motivo" value={<span className="capitalize">{historialAnimal.motivo_salida}</span>} />
+          {historialAnimal.pendiente_liquidar && (
+            <InfoBloque label="Precio" value="Pendiente de liquidar" />
+          )}
           {historialAnimal.precio && (
             <InfoBloque
               label="Precio"

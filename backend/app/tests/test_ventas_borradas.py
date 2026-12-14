@@ -71,7 +71,13 @@ def test_ventas_sueltas_antiguas_no_cuentan(client, db, g):
     assert _precios(client, db, g) == [900]
 
 
-def test_venta_repetida_sin_precio_no_recupera_la_suelta(client, db, g):
+def test_venta_pendiente_de_liquidar_no_recupera_la_suelta(client, db, g):
     _venta_suelta(db, g)
-    _vender(client, g, None)
-    assert _precios(client, db, g) == []
+    base, headers, crotal, gid = g
+    assert client.post(f"{base}/animales/", headers=headers, json={
+        "crotal": crotal, "nombre": "Mora", "fecha_nacimiento": "2022-01-01", "sexo": "hembra", "rol": "madre",
+        "composicion_racial": {}, "ganaderia_id": gid}).status_code == 201
+    salida = {"crotal": crotal, "fecha_salida": "2026-03-01", "motivo_salida": "venta", "pendiente_liquidar": True}
+    assert client.post(f"{base}/animales/{crotal}/salida", headers=headers, json=salida).status_code == 200
+    ventas = client.get(f"{base}/ventas/", params={"anio": 2026}, headers=headers).json()
+    assert [(v["precio"], v["pendiente_liquidar"]) for v in ventas] == [(None, True)]

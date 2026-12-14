@@ -159,6 +159,8 @@ HERRAMIENTAS: list[dict] = [
     _tool("listar_ventas",
         "Lista los animales vendidos con su sexo, rol (madre, padre o recría), raza, edad al venderse, comprador, "
         "precio, destino (carne/vida) y fecha, e incluye el recuento por rol, sexo y destino y el importe total. "
+        "Las ventas a carne con pendiente_de_liquidar=true ya salieron al matadero pero aún no tienen precio "
+        "(llega en la liquidación con kg de canal × €/kg): no las cuentes como 0 €, di que están pendientes. "
         "Úsala para cualquier pregunta sobre ventas: cuántas madres o terneros se vendieron, a quién, a qué precio…",
         {"type": "object", "properties": {
             "anio": {"type": ["integer", "null"], "description": "Año de la venta. Omitir para todos."},
@@ -528,12 +530,16 @@ def _balance(db: Session, ganaderia_id: int, params: dict) -> dict:
 
     def fila(anio: int) -> dict:
         return anios.setdefault(anio, {"ingresos_ventas": 0.0, "indemnizaciones": 0.0,
-                                       "compras_animales": 0.0, "gastos_explotacion": 0.0})
+                                       "compras_animales": 0.0, "gastos_explotacion": 0.0,
+                                       "ventas_pendientes_de_liquidar": 0})
 
     for h in db.query(AnimalHistorial).filter(AnimalHistorial.ganaderia_id == ganaderia_id,
                                               AnimalHistorial.precio.is_not(None)):
         clave = "ingresos_ventas" if h.motivo_salida == MotivoSalida.venta else "indemnizaciones"
         fila(h.fecha_salida.year)[clave] += float(h.precio)
+    # Ventas a carne sin liquidar: cuentan en el año de la salida, pero sin importe todavía
+    for v in ventas_vigentes(db, ganaderia_id).filter(VentaAnio.precio.is_(None)):
+        fila(v.anio)["ventas_pendientes_de_liquidar"] += 1
     for c in db.query(CompraAnio).filter_by(ganaderia_id=ganaderia_id):
         fila(c.anio)["compras_animales"] += float(c.precio)
     for g in db.query(Gasto).filter_by(ganaderia_id=ganaderia_id):
@@ -546,7 +552,8 @@ def _balance(db: Session, ganaderia_id: int, params: dict) -> dict:
             f[k] = round(f[k], 2)
         f["balance"] = round(f["ingresos_ventas"] + f["indemnizaciones"] - f["compras_animales"] - f["gastos_explotacion"], 2)
     return {
-        "nota": "balance = ingresos por ventas + indemnizaciones - compras de animales - gastos de la explotación",
+        "nota": "balance = ingresos por ventas + indemnizaciones - compras de animales - gastos de la explotación. "
+                "Las ventas a carne pendientes de liquidar aún no tienen importe y no suman en el balance.",
         "por_anio": dict(sorted(anios.items(), reverse=True)),
     }
 
@@ -593,11 +600,12 @@ def _resumen_gastos(db: Session, ganaderia_id: int, params: dict) -> dict:
 def _listar_ventas(db: Session, ganaderia_id: int, params: dict) -> dict:
     # Las ventas salen del historial (como en la página Ventas), así cuentan también las que no tienen precio.
     # El comprador y el destino se guardan en la venta, cuando la hay.
-    ventas_por_crotal = {v.crotal_animal: v for v in ventas_vigentes(db, ganaderia_id)}
+    ventas_por_baja = {v.historial_id: v for v in ventas_vigentes(db, ganaderia_id)}
     comprador = (params.get("comprador") or "").strip().lower()
     filas = []
     for h in _salidas_filtradas(db, ganaderia_id, params, MotivoSalida.venta):
-        v = ventas_por_crotal.get(h.crotal)
+        v = ventas_por_baja.get(h.id)
+        pendiente = v is not None and v.precio is None
         fila = {
             "crotal": h.crotal,
             "nombre": h.nombre,
@@ -608,6 +616,10 @@ def _listar_ventas(db: Session, ganaderia_id: int, params: dict) -> dict:
             "fecha": _s(h.fecha_salida),
             "comprador": h.comprador or (v.comprador if v else None),
             "precio_eur": float(h.precio) if h.precio is not None else None,
+            # Venta a carne cuyo importe aún no ha llegado en la liquidación del matadero
+            "pendiente_de_liquidar": pendiente,
+            "peso_canal_kg": float(v.peso_canal_kg) if v and v.peso_canal_kg is not None else None,
+            "precio_kg_canal_eur": float(v.precio_kg) if v and v.precio_kg is not None else None,
             "destino": v.destino.value if v else None,
             "notas": h.notas,
         }
@@ -624,7 +636,9 @@ def _listar_ventas(db: Session, ganaderia_id: int, params: dict) -> dict:
         "por_rol": _recuento(filas, "rol"),
         "por_sexo": _recuento(filas, "sexo"),
         "por_destino": _recuento(filas, "destino"),
+        # Solo suma las ventas con importe: las pendientes de liquidar aún no tienen
         "importe_total_eur": round(sum(f["precio_eur"] or 0 for f in filas), 2),
+        "pendientes_de_liquidar": sum(f["pendiente_de_liquidar"] for f in filas),
         "ventas": filas,
     }
 

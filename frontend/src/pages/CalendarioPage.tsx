@@ -150,7 +150,8 @@ export function CalendarioPage() {
       historial.forEach((h) => ev.push({
         id: `b${h.id}`, fecha: h.fecha_salida, tipo: "baja",
         titulo: `${MOTIVOS[h.motivo_salida] ?? "Baja"} · ${h.nombre ?? h.crotal}`,
-        detalle: [h.precio ? eur(h.precio) : null, h.comprador].filter(Boolean).join(" · ") || undefined,
+        detalle: [h.precio ? eur(h.precio) : h.pendiente_liquidar ? "pendiente de liquidar" : null, h.comprador]
+          .filter(Boolean).join(" · ") || undefined,
         enlace: `/animales/${h.crotal}`,
       }));
       // Vacunas: una entrada por vacuna y día, aunque se pusiera a muchos animales

@@ -105,7 +105,7 @@ def test_nacimientos_con_recuentos(db, g):
 def test_balance_por_anio(db, g):
     r = _h(db, g, "balance_economico", anio=ANIO)["por_anio"][ANIO]
     assert r == {"ingresos_ventas": 1000.0, "indemnizaciones": 0.0, "compras_animales": 800.0,
-                 "gastos_explotacion": 300.0, "balance": -100.0}
+                 "gastos_explotacion": 300.0, "ventas_pendientes_de_liquidar": 0, "balance": -100.0}
 
 
 def test_a_quien_le_falta_una_vacuna(db, g):

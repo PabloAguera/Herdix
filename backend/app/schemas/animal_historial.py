@@ -15,6 +15,24 @@ class AnimalSalidaRequest(BaseModel):
     comprador: str | None = None
     destino: DestinoVenta = DestinoVenta.carne
     notas: str | None = None
+    # Venta a carne cuyo importe se conocerá en la liquidación del matadero
+    pendiente_liquidar: bool = False
+
+    @model_validator(mode="after")
+    def precio_en_ventas(self) -> "AnimalSalidaRequest":
+        _validar_precio(self.motivo_salida, self.precio, self.destino, self.pendiente_liquidar)
+        return self
+
+
+def _validar_precio(motivo: MotivoSalida, precio, destino: DestinoVenta, pendiente: bool) -> None:
+    """En una venta el precio es obligatorio salvo si es a carne y está pendiente de liquidar."""
+    if pendiente:
+        if motivo != MotivoSalida.venta or destino != DestinoVenta.carne:
+            raise ValueError("Solo una venta a carne puede quedar pendiente de liquidar")
+        if precio is not None:
+            raise ValueError("Una venta pendiente de liquidar no lleva precio")
+    elif motivo == MotivoSalida.venta and precio is None:
+        raise ValueError("Indica el precio de la venta o márcala como pendiente de liquidar")
 
 
 class VentaLoteRequest(BaseModel):
@@ -29,11 +47,11 @@ class VentaLoteRequest(BaseModel):
     comprador: str | None = None
     destino: DestinoVenta = DestinoVenta.carne
     notas: str | None = None
+    pendiente_liquidar: bool = False
 
     @model_validator(mode="after")
     def precio_en_ventas(self) -> "VentaLoteRequest":
-        if self.motivo_salida == MotivoSalida.venta and self.precio is None:
-            raise ValueError("Indica el precio de la venta")
+        _validar_precio(self.motivo_salida, self.precio, self.destino, self.pendiente_liquidar)
         return self
 
 
@@ -56,5 +74,7 @@ class AnimalHistorialRead(BaseModel):
     precio: Decimal | None
     comprador: str | None
     notas: str | None
+    # Venta a carne sin importe todavía (se rellena al leer, desde su venta)
+    pendiente_liquidar: bool = False
 
     model_config = {"from_attributes": True}

@@ -9,6 +9,7 @@ import type {
   Nacimiento,
   NacimientoCreate,
   Venta,
+  LiquidacionRequest,
   Compra,
   CompraCreate,
   Prenez,
@@ -80,6 +81,12 @@ export const animalesApi = {
   listarVentas: (ganaderiaId: number, anio?: number) =>
     apiClient
       .get<Venta[]>(`/ganaderias/${ganaderiaId}/ventas/`, { params: anio ? { anio } : {} })
+      .then((r) => r.data),
+
+  /** Completa o corrige el importe de una venta a carne pendiente de liquidar */
+  liquidarVenta: (ganaderiaId: number, ventaId: number, data: LiquidacionRequest) =>
+    apiClient
+      .put<Venta>(`/ganaderias/${ganaderiaId}/ventas/${ventaId}/liquidacion`, data)
       .then((r) => r.data),
 
   eliminarVenta: (ganaderiaId: number, ventaId: number) =>

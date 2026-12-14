@@ -17,7 +17,8 @@ class VentaAnio(Base):
     """
     Resumen económico anual de transacciones.
     Complementa la información de ANIMALES_HISTORIAL con el detalle financiero.
-    Solo se crea si hay transacción económica (venta o indemnización de seguro).
+    Solo se crea si hay transacción económica (venta o indemnización de seguro) o si es una
+    venta a carne cuyo precio está pendiente de liquidar.
     """
     __tablename__ = "ventas_anio"
     __table_args__ = (
@@ -45,7 +46,12 @@ class VentaAnio(Base):
     )
 
     comprador: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    # Vacío mientras una venta a carne está pendiente de liquidar: el animal ya salió hacia el
+    # matadero, pero el importe (kg de canal × €/kg) llega días después en la liquidación.
+    precio: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    peso_canal_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    precio_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3), nullable=True)
+    fecha_liquidacion: Mapped[date | None] = mapped_column(Date, nullable=True)
     destino: Mapped[DestinoVenta] = mapped_column(
         Enum(DestinoVenta, name="destino_venta"),
         nullable=False,

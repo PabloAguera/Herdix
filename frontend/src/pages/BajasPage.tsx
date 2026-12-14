@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { TrendingUp, Loader2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { TrendingUp, Loader2, Plus, Trash2, Clock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGanaderiaStore } from "@/stores/ganaderiaStore";
 import { getEspecieConfig } from "@/lib/especieConfig";
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 
@@ -38,6 +39,8 @@ interface FormVenta {
   fecha_venta: string;
   precio: string;
   destino: DestinoVenta;
+  /** Venta a carne cuyo importe llegará en la liquidación del matadero */
+  pendiente: boolean;
   comprador: string;
   notas: string;
 }
@@ -53,6 +56,7 @@ const formInicial = (): FormVenta => ({
   fecha_venta: hoyISO(),
   precio: "",
   destino: "carne",
+  pendiente: false,
   comprador: "",
   notas: "",
 });
@@ -83,8 +87,10 @@ function ModalRegistrarBaja({
   const esVenta = form.motivo === "venta";
   const cantidad = esOtro ? 1 : form.crotales.length;
   const precioUnidad = parseFloat(form.precio);
-  // En una venta el precio es obligatorio; en el resto de bajas, la indemnización es opcional
-  const sinPrecio = !esVenta && form.precio.trim() === "";
+  // Solo una venta a carne puede quedar con el precio pendiente de liquidar
+  const pendiente = esVenta && form.destino === "carne" && form.pendiente;
+  // En una venta el precio es obligatorio (salvo pendiente); en el resto de bajas, la indemnización es opcional
+  const sinPrecio = pendiente || (!esVenta && form.precio.trim() === "");
   const unidad = cantidad === 1 ? (esVenta ? "venta" : "baja") : (esVenta ? "ventas" : "bajas");
 
   const handleSubmit = async () => {
@@ -114,6 +120,7 @@ function ModalRegistrarBaja({
     const comunes = {
       precio: sinPrecio ? undefined : precioUnidad.toFixed(2),
       destino: form.destino,
+      pendiente_liquidar: pendiente || undefined,
       comprador: esVenta ? form.comprador.trim() || undefined : undefined,
       notas: form.notas.trim() || undefined,
     };
@@ -251,7 +258,36 @@ function ModalRegistrarBaja({
             />
           </div>
 
+          {/* Destino: solo en ventas (antes del precio, que depende de él) */}
+          {esVenta && (
+            <div className="space-y-1.5">
+              <Label>Destino</Label>
+              <Select value={form.destino} onValueChange={(v) => set("destino", v as DestinoVenta)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="carne">Carne</SelectItem>
+                  <SelectItem value="vida">Vida</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Venta a carne sin precio cerrado: se liquida días después */}
+          {esVenta && form.destino === "carne" && (
+            <label className="flex items-start gap-2.5 rounded-lg border bg-muted/30 p-3 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={form.pendiente}
+                onChange={(e) => set("pendiente", e.target.checked)} disabled={loading} />
+              <span>
+                <span className="font-medium">Precio pendiente de liquidar</span>
+                <span className="block text-xs text-muted-foreground">
+                  El animal sale al matadero y el importe (kg de canal × €/kg) llega después en la liquidación.
+                </span>
+              </span>
+            </label>
+          )}
+
           {/* Precio */}
+          {!pendiente && (
           <div className="space-y-1.5">
             <Label htmlFor="precio">
               {esVenta ? "Precio" : "Indemnización"}{cantidad > 1 ? " por animal" : ""} (€)
@@ -273,21 +309,10 @@ function ModalRegistrarBaja({
               </p>
             )}
           </div>
+          )}
 
-          {/* Destino y comprador: solo en ventas */}
+          {/* Comprador: solo en ventas */}
           {esVenta && (<>
-          <div className="space-y-1.5">
-            <Label>Destino</Label>
-            <Select value={form.destino} onValueChange={(v) => set("destino", v as DestinoVenta)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="carne">Carne</SelectItem>
-                <SelectItem value="vida">Vida</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Comprador */}
           <div className="space-y-1.5">
             <Label htmlFor="comprador">
               Comprador <span className="font-normal text-muted-foreground">(Opcional)</span>
@@ -331,6 +356,171 @@ function ModalRegistrarBaja({
   );
 }
 
+// ─── Liquidación de una venta a carne ────────────────────────────────────────
+
+function ModalLiquidar({
+  venta,
+  animal,
+  ganaderiaId,
+  onClose,
+  onLiquidada,
+}: {
+  venta: Venta | null;
+  animal: string;
+  ganaderiaId: number;
+  onClose: () => void;
+  onLiquidada: () => void;
+}) {
+  const { toast } = useToast();
+  const [porKg, setPorKg] = useState(true);
+  const [kg, setKg] = useState("");
+  const [precioKg, setPrecioKg] = useState("");
+  const [total, setTotal] = useState("");
+  const [fecha, setFecha] = useState(hoyISO());
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Al abrir: si ya estaba liquidada (corrección), se parte de sus datos
+  useEffect(() => {
+    if (!venta) return;
+    const conKg = venta.peso_canal_kg !== null || venta.precio === null;
+    setPorKg(conKg);
+    setKg(venta.peso_canal_kg ? String(parseFloat(venta.peso_canal_kg)) : "");
+    setPrecioKg(venta.precio_kg ? String(parseFloat(venta.precio_kg)) : "");
+    setTotal(!conKg && venta.precio ? String(parseFloat(venta.precio)) : "");
+    setFecha(venta.fecha_liquidacion ?? hoyISO());
+    setError("");
+  }, [venta]);
+
+  const kgNum = parseFloat(kg);
+  const precioKgNum = parseFloat(precioKg);
+  const calculado = kgNum > 0 && precioKgNum > 0 ? Math.round(kgNum * precioKgNum * 100) / 100 : null;
+
+  const handleGuardar = async () => {
+    if (!venta) return;
+    if (porKg && calculado === null) { setError("Indica los kg de canal y el precio por kg."); return; }
+    const totalNum = parseFloat(total);
+    if (!porKg && (isNaN(totalNum) || totalNum < 0)) { setError("Indica un importe válido."); return; }
+    setLoading(true);
+    setError("");
+    try {
+      await animalesApi.liquidarVenta(ganaderiaId, venta.id, {
+        ...(porKg
+          ? { peso_canal_kg: kgNum.toFixed(2), precio_kg: precioKgNum.toFixed(3) }
+          : { precio: totalNum.toFixed(2) }),
+        fecha_liquidacion: fecha || undefined,
+      });
+      toast({ title: "Venta liquidada", description: animal });
+      onLiquidada();
+      onClose();
+    } catch (e) {
+      setError(mensajeError(e, "No se pudo guardar la liquidación."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={venta !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92dvh] max-w-sm overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Liquidación de {animal}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm">
+            {([[true, "Por kg de canal"], [false, "Importe total"]] as const).map(([valor, texto]) => (
+              <button key={texto} type="button" disabled={loading}
+                className={`rounded-md px-2 py-1.5 font-medium transition-colors ${
+                  porKg === valor ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}
+                onClick={() => { setPorKg(valor); setError(""); }}>
+                {texto}
+              </button>
+            ))}
+          </div>
+
+          {porKg ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="kg-canal">Peso canal (kg)</Label>
+                  <Input id="kg-canal" type="number" min="0" step="0.1" inputMode="decimal" placeholder="310"
+                    value={kg} onChange={(e) => setKg(e.target.value)} autoFocus />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="precio-kg">Precio (€/kg)</Label>
+                  <Input id="precio-kg" type="number" min="0" step="0.001" inputMode="decimal" placeholder="4.85"
+                    value={precioKg} onChange={(e) => setPrecioKg(e.target.value)} />
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Importe:{" "}
+                <span className="font-semibold text-foreground">{calculado !== null ? eur(calculado) : "—"}</span>
+              </p>
+            </>
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor="importe-total">Importe (€)</Label>
+              <Input id="importe-total" type="number" min="0" step="0.01" inputMode="decimal" placeholder="1500.00"
+                value={total} onChange={(e) => setTotal(e.target.value)} autoFocus />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="fecha-liquidacion">
+              Fecha de la liquidación <span className="font-normal text-muted-foreground">(Opcional)</span>
+            </Label>
+            <Input id="fecha-liquidacion" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+            <p className="text-xs text-muted-foreground">La venta sigue contando en el año en que salió el animal.</p>
+          </div>
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={loading}>Cancelar</Button>
+          <Button onClick={handleGuardar} disabled={loading}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Guardar liquidación
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Precio de una baja: importe, o "Pendiente" con botón para liquidar las ventas a carne */
+function CeldaPrecio({ baja, venta, puedeEditar, onLiquidar }: {
+  baja: AnimalHistorial; venta: Venta | undefined; puedeEditar: boolean; onLiquidar: () => void;
+}) {
+  const parar = (e: MouseEvent) => { e.stopPropagation(); onLiquidar(); };
+  if (baja.pendiente_liquidar && venta) {
+    return (
+      <div className="flex flex-col items-end gap-1.5">
+        <Badge variant="warning" className="gap-1"><Clock className="h-3 w-3" />Pendiente</Badge>
+        {puedeEditar && (
+          <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={parar}>Liquidar</Button>
+        )}
+      </div>
+    );
+  }
+  if (!baja.precio) return <>—</>;
+  const liquidada = venta && (venta.peso_canal_kg !== null || venta.fecha_liquidacion !== null);
+  return (
+    <div className="flex flex-col items-end">
+      <span>{eur(parseFloat(baja.precio))}</span>
+      {venta?.peso_canal_kg && venta.precio_kg && (
+        <span className="text-xs font-normal text-muted-foreground whitespace-nowrap">
+          {parseFloat(venta.peso_canal_kg).toLocaleString("es-ES")} kg × {parseFloat(venta.precio_kg).toLocaleString("es-ES", { maximumFractionDigits: 3 })} €/kg
+        </span>
+      )}
+      {liquidada && puedeEditar && (
+        <button type="button" className="text-xs font-normal text-primary hover:underline" onClick={parar}>
+          Corregir
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 // Etiquetas por motivo de salida
@@ -347,10 +537,12 @@ export function BajasPage() {
   const { ganaderiaActual } = useGanaderiaStore();
   const { puedeEditar } = usePermisos();
   const [salidas, setSalidas] = useState<AnimalHistorial[]>([]);
-  const [destinoMap, setDestinoMap] = useState<Record<number, DestinoVenta>>({});
+  // Venta de cada baja (por id de baja): destino y datos de la liquidación
+  const [ventaMap, setVentaMap] = useState<Record<number, Venta>>({});
+  const [liquidando, setLiquidando] = useState<AnimalHistorial | null>(null);
   const [animales, setAnimales] = useState<Animal[]>([]);
   const [anio, setAnio] = useState(ANIO_ACTUAL);
-  const [filtroMotivo, setFiltroMotivo] = useState<"todos" | MotivoSalida>("todos");
+  const [filtroMotivo, setFiltroMotivo] = useState<"todos" | "pendiente" | MotivoSalida>("todos");
   const [loading, setLoading] = useState(true);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
@@ -367,9 +559,9 @@ export function BajasPage() {
       ]);
       setSalidas(hist);
       // Por baja: un mismo animal puede haberse vendido varias veces
-      const dm: Record<number, DestinoVenta> = {};
-      ventas.forEach((v: Venta) => { if (v.historial_id !== null) dm[v.historial_id] = v.destino; });
-      setDestinoMap(dm);
+      const vm: Record<number, Venta> = {};
+      ventas.forEach((v: Venta) => { if (v.historial_id !== null) vm[v.historial_id] = v; });
+      setVentaMap(vm);
     } finally {
       setLoading(false);
     }
@@ -406,11 +598,18 @@ export function BajasPage() {
 
   if (!ganaderiaActual) return null;
 
-  // Filtrar por año y motivo (client-side)
-  const salidasAnio = salidas.filter(
-    (s) => new Date(s.fecha_salida).getFullYear() === anio
-      && (filtroMotivo === "todos" || s.motivo_salida === filtroMotivo)
-  );
+  // Ventas a carne que esperan la liquidación del matadero (de cualquier año)
+  const pendientes = salidas.filter((s) => s.pendiente_liquidar);
+
+  // Filtrar por año y motivo (client-side). Las pendientes se ven todas, sea cual sea el año:
+  // una venta de finales de diciembre se suele liquidar ya en enero.
+  const salidasAnio = filtroMotivo === "pendiente"
+    ? pendientes.slice().sort((a, b) => b.fecha_salida.localeCompare(a.fecha_salida))
+    : salidas.filter(
+      (s) => new Date(s.fecha_salida).getFullYear() === anio
+        && (filtroMotivo === "todos" || s.motivo_salida === filtroMotivo)
+    );
+  const pendientesAnio = salidasAnio.filter((s) => s.pendiente_liquidar).length;
 
   // Total: suma todos los precios registrados (ventas + indemnizaciones)
   const total = salidasAnio
@@ -428,7 +627,7 @@ export function BajasPage() {
   // Texto del motivo: para ventas muestra solo destino (Carne/Vida), para el resto el motivo
   const motivoTexto = (s: AnimalHistorial): string => {
     if (s.motivo_salida === "venta") {
-      const dest = destinoMap[s.id];
+      const dest = ventaMap[s.id]?.destino;
       if (dest === "vida") return "Vida";
       if (dest === "carne") return "Carne";
       return "Venta";
@@ -442,7 +641,9 @@ export function BajasPage() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Bajas</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {salidasAnio.length} {salidasAnio.length === 1 ? "baja" : "bajas"} en {anio} · ventas, muertes y otras salidas
+            {filtroMotivo === "pendiente"
+              ? `${salidasAnio.length} ${salidasAnio.length === 1 ? "venta pendiente" : "ventas pendientes"} de liquidar`
+              : `${salidasAnio.length} ${salidasAnio.length === 1 ? "baja" : "bajas"} en ${anio} · ventas, muertes y otras salidas`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -453,9 +654,10 @@ export function BajasPage() {
               {Object.entries(MOTIVO_CONFIG).map(([valor, { label }]) => (
                 <SelectItem key={valor} value={valor}>{label}</SelectItem>
               ))}
+              <SelectItem value="pendiente">Pendientes de liquidar</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={String(anio)} onValueChange={(v) => setAnio(Number(v))}>
+          <Select value={String(anio)} disabled={filtroMotivo === "pendiente"} onValueChange={(v) => setAnio(Number(v))}>
             <SelectTrigger className="w-28" aria-label="Año"><SelectValue /></SelectTrigger>
             <SelectContent>
               {ANIOS.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
@@ -470,7 +672,22 @@ export function BajasPage() {
         </div>
       </div>
 
-      {salidasAnio.some((s) => s.precio) && (
+      {/* Aviso de ventas sin liquidar, para no olvidarlas */}
+      {pendientes.length > 0 && filtroMotivo !== "pendiente" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm text-yellow-900">
+          <span className="flex items-center gap-2">
+            <Clock className="h-4 w-4 shrink-0" />
+            {pendientes.length === 1
+              ? "Tienes 1 venta a carne pendiente de liquidar."
+              : `Tienes ${pendientes.length} ventas a carne pendientes de liquidar.`}
+          </span>
+          <Button variant="outline" size="sm" className="h-8 bg-white" onClick={() => setFiltroMotivo("pendiente")}>
+            Ver pendientes
+          </Button>
+        </div>
+      )}
+
+      {filtroMotivo !== "pendiente" && salidasAnio.some((s) => s.precio || s.pendiente_liquidar) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -481,6 +698,11 @@ export function BajasPage() {
             <p className="text-3xl font-bold">
               {total.toLocaleString("es-ES", { style: "currency", currency: "EUR" })}
             </p>
+            {pendientesAnio > 0 && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Sin contar {pendientesAnio === 1 ? "1 venta pendiente" : `${pendientesAnio} ventas pendientes`} de liquidar
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
@@ -493,7 +715,9 @@ export function BajasPage() {
         <Card className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
           <TrendingUp className="h-10 w-10 opacity-30" />
           <p className="font-medium">
-            {filtroMotivo === "todos"
+            {filtroMotivo === "pendiente"
+              ? "No hay ventas pendientes de liquidar"
+              : filtroMotivo === "todos"
               ? `No hay bajas registradas en ${anio}`
               : `No hay bajas por "${MOTIVO_CONFIG[filtroMotivo].label.toLowerCase()}" en ${anio}`}
           </p>
@@ -532,9 +756,8 @@ export function BajasPage() {
                   </td>
                   <td className="px-5 py-4 text-base text-foreground">{s.comprador ?? "—"}</td>
                   <td className="px-5 py-4 text-right text-base font-semibold text-foreground">
-                    {s.precio
-                      ? parseFloat(s.precio).toLocaleString("es-ES", { style: "currency", currency: "EUR" })
-                      : "—"}
+                    <CeldaPrecio baja={s} venta={ventaMap[s.id]} puedeEditar={puedeEditar}
+                      onLiquidar={() => setLiquidando(s)} />
                   </td>
                   <td className="px-5 py-4 text-base text-foreground">{s.notas ?? "—"}</td>
                   <td className="px-5 py-4 text-right">
@@ -566,6 +789,14 @@ export function BajasPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ModalLiquidar
+        venta={liquidando ? ventaMap[liquidando.id] ?? null : null}
+        animal={liquidando ? animalLabel(liquidando) : ""}
+        ganaderiaId={ganaderiaActual.id}
+        onClose={() => setLiquidando(null)}
+        onLiquidada={cargarDatos}
+      />
 
       <ModalRegistrarBaja
         open={modalAbierto}

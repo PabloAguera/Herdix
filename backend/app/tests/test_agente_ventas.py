@@ -10,7 +10,7 @@ def g(client, usuario_y_token, ganaderia, db):
     base = f"/ganaderias/{gid}"
     animales = [  # nombre, sexo, rol, motivo, precio
         ("Mora", "hembra", "madre", "venta", "1200"),
-        ("Lucera", "hembra", "madre", "venta", None),        # venta sin precio
+        ("Lucera", "hembra", "madre", "venta", None),        # a carne, pendiente de liquidar
         ("Nube", "hembra", "recría", "venta", "700"),
         ("Toro", "macho", "padre", "venta", "1500"),
         ("Rayo", "macho", "recría", "venta", "650"),
@@ -21,8 +21,10 @@ def g(client, usuario_y_token, ganaderia, db):
         assert client.post(f"{base}/animales/", headers=headers, json={
             "crotal": crotal, "nombre": nombre, "fecha_nacimiento": "2020-01-01", "sexo": sexo, "rol": rol,
             "composicion_racial": {"Asturiana": 100}, "ganaderia_id": gid}).status_code == 201
+        pendiente = motivo == "venta" and precio is None
         salida = {"crotal": crotal, "fecha_salida": "2026-05-01", "motivo_salida": motivo, "precio": precio,
-                  "comprador": "Cárnicas Norte", "destino": "vida" if rol == "madre" else "carne"}
+                  "comprador": "Cárnicas Norte", "pendiente_liquidar": pendiente,
+                  "destino": "vida" if rol == "madre" and not pendiente else "carne"}
         assert client.post(f"{base}/animales/{crotal}/salida", json=salida, headers=headers).status_code == 200
     db.expire_all()
     return gid
@@ -30,7 +32,8 @@ def g(client, usuario_y_token, ganaderia, db):
 
 def test_cuantas_madres_se_vendieron(db, g):
     r = _listar_ventas(db, g, {"anio": 2026})
-    assert r["total"] == 5  # incluye la venta sin precio, no la muerte
+    assert r["total"] == 5  # incluye la venta pendiente de liquidar, no la muerte
+    assert r["pendientes_de_liquidar"] == 1
     assert r["por_rol"] == {"madre": 2, "recría": 2, "padre": 1}
     assert r["por_sexo"] == {"hembra": 3, "macho": 2}
     assert r["importe_total_eur"] == 4050.0
@@ -42,7 +45,7 @@ def test_cuantas_madres_se_vendieron(db, g):
 def test_filtros_por_rol_y_sexo(db, g):
     assert _listar_ventas(db, g, {"rol": "madre"})["total"] == 2
     assert _listar_ventas(db, g, {"rol": "Recria", "sexo": "Hembra"})["total"] == 1  # sin acento ni mayúsculas
-    # Una venta sin precio no guarda destino: solo cuenta Mora
+    # Lucera se vendió a carne (pendiente de liquidar): para vida solo cuenta Mora
     assert _listar_ventas(db, g, {"destino": "vida"})["total"] == 1
     assert _listar_ventas(db, g, {"anio": 2025})["total"] == 0
 
