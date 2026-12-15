@@ -193,7 +193,8 @@ def test_si_nadie_tiene_notificaciones_el_aviso_queda_pendiente(client, db, bovi
     assert enviar_avisos_pendientes(db, D("2026-03-19")) == 1
 
 
-def test_los_avisos_solo_llegan_al_admin(client, db, bovino, push, bandeja):
+def test_los_avisos_llegan_a_todos_los_miembros_con_notificaciones(client, db, bovino, push, bandeja):
+    """Admin, colaborador y solo lectura reciben los avisos si los activan en su dispositivo."""
     from app.tests.test_roles import _nuevo_usuario
     gid, headers, crotal = bovino
     _prenez(client, headers, gid, crotal, "2026-03-10")
@@ -203,8 +204,22 @@ def test_los_avisos_solo_llegan_al_admin(client, db, bovino, push, bandeja):
     _suscribir(client, headers_lector, f"https://push.test/lector{gid}")
     _suscribir(client, headers, f"https://push.test/jefe{gid}")
 
-    enviar_avisos_pendientes(db, D("2026-03-19"))
-    assert [e for e, _ in push] == [f"https://push.test/jefe{gid}"]
+    assert enviar_avisos_pendientes(db, D("2026-03-19")) == 1
+    assert sorted(e for e, _ in push) == sorted([f"https://push.test/jefe{gid}", f"https://push.test/lector{gid}"])
+
+
+def test_si_falla_el_envio_el_aviso_se_reintenta(client, db, bovino, push, monkeypatch):
+    gid, headers, crotal = bovino
+    _prenez(client, headers, gid, crotal, "2026-03-10")
+    _suscribir(client, headers, f"https://push.test/falla{gid}")
+
+    def falla(sub, datos):
+        raise RuntimeError("servicio de push caído")
+    original = servicio_push._enviar
+    monkeypatch.setattr(servicio_push, "_enviar", falla)
+    assert enviar_avisos_pendientes(db, D("2026-03-19")) == 0
+    monkeypatch.setattr(servicio_push, "_enviar", original)
+    assert enviar_avisos_pendientes(db, D("2026-03-19")) == 1
 
 
 def test_dispositivo_caducado_se_elimina(client, db, usuario_y_token, push, monkeypatch):

@@ -677,8 +677,8 @@ export function AjustesPage() {
   const { ganaderiaActual, ganaderias } = useGanaderiaStore();
   const { esAdmin } = usePermisos();
   const { usuario } = useAuthStore();
-  // Los avisos push son para los administradores
-  const administraAlguna = ganaderias.some((g) => g.mi_rol === "admin");
+  // Los avisos push son para cualquier miembro (admin, colaborador o solo lectura)
+  const perteneceAAlguna = ganaderias.length > 0;
   // Al eliminar una ganadería, la papelera se vuelve a cargar
   const [versionPapelera, setVersionPapelera] = useState(0);
 
@@ -697,7 +697,7 @@ export function AjustesPage() {
           Tu cuenta
         </h2>
         <CambiarPasswordCard />
-        {administraAlguna && <NotificacionesCard />}
+        {perteneceAAlguna && <NotificacionesCard />}
       </section>
 
       {/* ── Crear ganadería ── */}

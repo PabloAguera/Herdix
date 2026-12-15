@@ -58,7 +58,7 @@ export function NotificacionesCard() {
         </CardTitle>
         <CardDescription>
           Avisos en este móvil u ordenador de los partos previstos (a 30, 10 y 0 días) y de los posibles
-          celos de las ganaderías que administras. Se activan por separado en cada dispositivo.
+          celos de todas tus ganaderías, seas administrador, colaborador o de solo lectura. Se activan por separado en cada dispositivo.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">

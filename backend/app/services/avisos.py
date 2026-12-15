@@ -1,5 +1,6 @@
 """
-Avisos de la ganadería: se notifican por push al admin y se muestran en Inicio.
+Avisos de la ganadería: se notifican por push a los miembros que activen las
+notificaciones (cualquier rol) y se muestran en Inicio.
 
 - Partos previstos: cuando faltan exactamente 30, 10 y 0 días (el mismo día).
 - Bovino: a los 9 y a los 21 días de la cubrición (posible celo).
@@ -18,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.animal import Animal
-from app.models.ganaderia import Ganaderia, GanaderiaUsuario, RolUsuario, TipoGanaderia
+from app.models.ganaderia import Ganaderia, GanaderiaUsuario, TipoGanaderia
 from app.models.nacimiento import NacimientoAnio
 from app.models.push import AvisoEnviado, PushSuscripcion
 from app.models.reproduccion import Prenez
@@ -128,25 +129,31 @@ def avisos_ganaderia(db: Session, ganaderia: Ganaderia, hoy: date) -> list[Aviso
 def enviar_avisos_pendientes(db: Session, hoy: date | None = None) -> int:
     """
     Envía por push los avisos activos que aún no se han notificado: uno por aviso y
-    animal, a los dispositivos de los admins de cada ganadería. Devuelve cuántos se enviaron.
-    Si ningún admin tiene las notificaciones activadas, el aviso no se marca como enviado
-    (se enviará si las activa ese mismo día).
+    animal, a los dispositivos de todos los miembros de la ganadería que hayan activado
+    las notificaciones (admin, colaborador o solo lectura). Devuelve cuántos se enviaron.
+    Un aviso solo se marca como enviado si llegó al menos a un dispositivo: si nadie
+    las tiene activadas o fallan todos los envíos, se vuelve a intentar en la siguiente
+    revisión (cada hora, mientras siga siendo el día del aviso).
     """
     if not push_configurado():
         return 0
     hoy = hoy or hoy_espana()
     enviados = 0
     for ganaderia in db.query(Ganaderia).filter(Ganaderia.eliminada_en.is_(None)).all():
-        admins = [
-            u for (u,) in db.query(GanaderiaUsuario.usuario_id)
-            .filter_by(ganaderia_id=ganaderia.id, rol=RolUsuario.admin)
+        miembros = [
+            u for (u,) in db.query(GanaderiaUsuario.usuario_id).filter_by(ganaderia_id=ganaderia.id)
         ]
         con_dispositivo = [
-            u for u in admins if db.query(PushSuscripcion.id).filter_by(usuario_id=u).first() is not None
+            u for u in miembros if db.query(PushSuscripcion.id).filter_by(usuario_id=u).first() is not None
         ]
-        if not con_dispositivo:
+        avisos = avisos_ganaderia(db, ganaderia, hoy)
+        if not avisos:
             continue
-        for aviso in avisos_ganaderia(db, ganaderia, hoy):
+        if not con_dispositivo:
+            logger.info("Ganadería %s: %s aviso(s) hoy, pero ningún miembro tiene las notificaciones activadas",
+                        ganaderia.id, len(avisos))
+            continue
+        for aviso in avisos:
             # Se apunta antes de enviar: si hay dos procesos a la vez, solo uno lo envía
             try:
                 db.add(AvisoEnviado(clave=aviso.clave, ganaderia_id=ganaderia.id))
@@ -154,11 +161,16 @@ def enviar_avisos_pendientes(db: Session, hoy: date | None = None) -> int:
             except IntegrityError:
                 db.rollback()
                 continue
-            for usuario_id in con_dispositivo:
-                enviar_a_usuario(
-                    db, usuario_id, aviso.titulo, aviso.mensaje,
-                    url=aviso.url, etiqueta=aviso.clave,
-                )
+            llegados = sum(
+                enviar_a_usuario(db, usuario_id, aviso.titulo, aviso.mensaje, url=aviso.url, etiqueta=aviso.clave)
+                for usuario_id in con_dispositivo
+            )
+            if llegados == 0:
+                # No llegó a nadie: se desmarca para reintentarlo en la próxima revisión
+                db.query(AvisoEnviado).filter_by(clave=aviso.clave).delete()
+                db.commit()
+                logger.warning("Aviso %s no se pudo entregar a ningún dispositivo; se reintentará", aviso.clave)
+                continue
             enviados += 1
     if enviados:
         logger.info("Avisos push enviados: %s", enviados)
